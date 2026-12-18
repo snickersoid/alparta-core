@@ -1,0 +1,46 @@
+/* ALPARTA for auto shops - design tokens (light and dark theme). Components: components.css. Description: README.md */
+:root{
+  --font:Manrope,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  /* brand */
+  --blue:#0a5bd8;--blue2:#1d74f0;--sky:#18b0f5;--navy:#0a1a3f;--navy2:#13306e;--deep:#071231;--accent:#eb6834;
+  --brand:#0a5bd8;--brand2:#18b0f5;--on-brand:#fff;
+  --grad:linear-gradient(135deg,#0a5bd8,#18b0f5);--grad-warm:linear-gradient(135deg,#eb6834,#f5a623);--grad-hero:linear-gradient(135deg,#0a1a3f,#13306e 60%,#0a5bd8);
+  /* surfaces and text */
+  --bg:#f4f7fc;--surface:#fff;--surface2:#f7f9fd;--surface3:#eef2f9;--card:#fff;--surf:#fff;--soft:#eef3fb;--soft2:#e4ecf8;--edge:#dfe6f1;
+  --ink:#0b1b33;--ink2:#2a3b57;--muted:#5d6b85;--faint:#8a96ad;--line:#e3e8f2;--line2:#cfd8e8;
+  --ring:rgba(10,91,216,.18);--overlay:rgba(8,16,36,.55);
+  /* semantic */
+  --ok:#14a05a;--ok-bg:#e7f7ee;--ok-bd:#b6e6cc;--ok-ink:#0b6b3b;
+  --warn:#e69a0b;--warn-bg:#fff4dc;--warn-bd:#f5d995;--warn-ink:#8a5a00;
+  --danger:#d93a3a;--bad:#d93a3a;--danger-bg:#fdeaea;--danger-bd:#f4bcbc;--danger-ink:#9b1f1f;
+  --info:#0a5bd8;--info-bg:#e8f0fd;--info-bd:#b9d0f7;--info-ink:#0a4aae;
+  --violet:#7a4be0;--violet-bg:#f0eafd;--violet-bd:#d5c6f6;--violet-ink:#5a30b5;
+  --cyan:#0aa5c2;--cyan-bg:#e3f6fa;--cyan-bd:#b3e2ec;--cyan-ink:#07748a;
+  --neutral-bg:#eef1f6;--neutral-bd:#d6dce8;--neutral-ink:#4a5873;
+  --live:#e5383b;
+  /* chart colors */
+  --c1:#0a5bd8;--c2:#18b0f5;--c3:#eb6834;--c4:#14a05a;--c5:#7a4be0;
+  /* sizes */
+  --fs-xs:12px;--fs-sm:13.5px;--fs-md:15px;--fs-lg:17px;--fs-xl:21px;--fs-2xl:27px;--fs-3xl:36px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s7:32px;--s8:40px;
+  --r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:22px;--r-pill:999px;
+  --sh1:0 1px 2px rgba(10,26,63,.06),0 1px 3px rgba(10,26,63,.05);--sh2:0 4px 14px rgba(10,26,63,.08);--sh3:0 12px 36px rgba(10,26,63,.14);--sh-blue:0 8px 24px rgba(10,91,216,.28);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  /* layout */
+  --top-h:60px;--side-w:248px;--bnav-h:60px;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+}
+[data-theme=dark]{
+  --bg:#0b1220;--surface:#111a2d;--surface2:#16213a;--surface3:#1b2845;--card:#111a2d;--surf:#111a2d;--soft:#16213a;--soft2:#1b2845;--edge:#243353;
+  --ink:#e8eefb;--ink2:#c3cee6;--muted:#93a1bf;--faint:#6d7b99;--line:#22304e;--line2:#2e3f63;
+  --ring:rgba(24,176,245,.28);--overlay:rgba(0,0,0,.65);
+  --blue:#4c8dff;--blue2:#6aa2ff;--info:#4c8dff;
+  --ok-bg:#0f2a1d;--ok-bd:#1d5a3b;--ok-ink:#6fe0a4;
+  --warn-bg:#2d2208;--warn-bd:#5c4710;--warn-ink:#f5c35a;
+  --danger-bg:#2e1416;--danger-bd:#632a2d;--danger-ink:#ff9a9a;
+  --info-bg:#10244a;--info-bd:#1f4486;--info-ink:#9cc0ff;
+  --violet-bg:#221845;--violet-bd:#40307f;--violet-ink:#c3adff;
+  --cyan-bg:#0b2a33;--cyan-bd:#17505f;--cyan-ink:#6fd6ec;
+  --neutral-bg:#18223a;--neutral-bd:#2a3858;--neutral-ink:#a9b6d3;
+  --sh1:0 1px 2px rgba(0,0,0,.4);--sh2:0 4px 14px rgba(0,0,0,.45);--sh3:0 12px 36px rgba(0,0,0,.55);
+}

@@ -1,0 +1,60 @@
+/* ALPARTA STO - Goods / Works / Articles: layout only on top of the design system (core/design). Colors are tokens, no custom ones. */
+#cat .cat-boot{display:flex;align-items:center;gap:10px;padding:40px;color:var(--muted)}
+#cat .cat-muted,.cat-md .cat-muted{color:var(--muted);font-size:var(--fs-sm)}
+#cat .cat-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#cat .cat-split{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+#cat .cat-groups{padding:10px;position:sticky;top:calc(var(--top-h,56px) + 12px);max-height:calc(100vh - 100px);overflow:auto}
+#cat .cat-gh{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 8px}
+#cat .cat-g{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:var(--r-sm);padding:8px 10px;color:var(--ink);font:inherit;cursor:pointer}
+#cat .cat-g:hover{background:var(--surface2)}#cat .cat-g.on{background:var(--info-bg);color:var(--info-ink);font-weight:600}
+#cat .cat-g em{font-style:normal;color:var(--muted);font-size:var(--fs-sm)}
+#cat .cat-grow{display:flex;align-items:center}#cat .cat-grow .iconbtn{opacity:0;flex:none}#cat .cat-grow:hover .iconbtn,#cat .cat-grow:focus-within .iconbtn{opacity:1}
+@media (hover:none){#cat .cat-grow .iconbtn{opacity:.7}}
+#cat .cat-main{min-width:0}
+#cat .cat-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#cat .cat-search{flex:1;min-width:220px;display:flex;align-items:center}
+#cat .cat-kp{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#cat .cat-chip{background:var(--surface2);border-radius:var(--r-pill);padding:4px 12px;font-size:var(--fs-sm);color:var(--ink2)}
+#cat .cat-scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
+#cat .cat-scroll table{margin:0;min-width:520px}
+#cat table td.r,#cat table th.r{text-align:right;white-space:nowrap}
+#cat tbody tr[data-id]{cursor:pointer}
+#cat .cat-arch{opacity:.55}
+#cat .cat-low{color:var(--danger-ink);font-weight:600}
+#cat .cat-in{color:var(--ok-ink)}#cat .cat-out{color:var(--danger-ink)}
+#cat .cat-pg{display:flex;gap:12px;align-items:center;justify-content:center;margin:14px 0}
+#cat .cat-tag,.cat-md .cat-tag{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r-pill);padding:2px 10px;font-size:var(--fs-sm);margin:2px 4px 2px 0;color:var(--ink)}
+.cat-md .cat-tag button{background:none;border:0;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:0 0 0 2px}
+.cat-md .cat-tag.pick{cursor:pointer;border-style:dashed}.cat-md .cat-tag.pick:hover{background:var(--info-bg)}
+.cat-md{max-width:560px}.cat-md.cat-lg{max-width:680px}
+.cat-md .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.cat-md .cat-w2{grid-column:1/-1}
+.cat-md .cat-f label,#cat .cat-f label{display:block;margin-bottom:4px;font-size:var(--fs-sm);color:var(--ink2)}
+.cat-md input:not([type=checkbox]):not([type=file]),.cat-md select,.cat-md textarea,#cat .cat-f input:not([type=checkbox]):not([type=file]),#cat .cat-f select{width:100%}
+.cat-md h3{margin:16px 0 6px;font-size:var(--fs-md)}
+.cat-md .cat-row{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.cat-md .cat-row input{flex:1;min-width:110px}
+.cat-md .cat-chk,#cat .cat-chk{display:flex;flex-wrap:wrap;gap:6px 16px}.cat-md .cat-chk label,#cat .cat-chk label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:var(--fs-md)}
+.cat-md .cat-stock{display:flex;gap:18px;align-items:center;flex-wrap:wrap;background:var(--surface2);border-radius:var(--r-md);padding:10px 14px;margin:12px 0}
+.cat-md .cat-stock small{display:block;color:var(--muted)}.cat-md .cat-stock b{font-size:var(--fs-lg)}
+.cat-md .cat-moves>div{display:flex;gap:12px;padding:4px 0;border-bottom:1px solid var(--line2)}.cat-md .cat-moves>div b{margin-left:auto}
+.cat-md .cat-pv{margin-top:10px;max-height:240px;overflow:auto}
+.cat-md .hint,#cat .hint{display:block;margin-top:3px}
+@media (max-width:700px){.cat-md .cat-grid{grid-template-columns:1fr}}
+#cat .cat-dd{position:relative;display:inline-block}
+#cat .cat-ddm{display:none;position:absolute;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--sh2);z-index:20;min-width:170px;overflow:hidden}
+#cat .cat-dd.open .cat-ddm{display:block}#cat .cat-ddm a{display:block;padding:10px 14px;color:var(--ink);text-decoration:none}#cat .cat-ddm a:hover{background:var(--surface2)}
+#cat .cat-mx th.cat-vh{height:130px;vertical-align:bottom;padding:4px 2px;text-align:center}
+#cat .cat-mx th.cat-vh span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:500;font-size:var(--fs-sm)}
+#cat .cat-mx td.c{text-align:center}
+#cat .cat-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-bottom:16px}
+#cat .cat-art{padding:12px}
+#cat .cat-ar{padding:10px;border-radius:var(--r-sm);cursor:pointer;border-bottom:1px solid var(--line2)}#cat .cat-ar:hover{background:var(--surface2)}
+#cat .cat-ar1{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#cat .cat-gl{background:var(--info-bg);color:var(--info-ink);border-radius:var(--r-pill);padding:1px 10px;font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+#cat .cat-opf{max-width:760px;margin-bottom:16px}
+#cat .cat-opf .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}#cat .cat-opf .cat-w2{grid-column:1/-1}
+#cat .cat-post{background:var(--surface2);border-radius:var(--r-md);padding:8px 12px;min-height:20px}
+#cat .kpis{margin-bottom:16px}
+@media (max-width:860px){#cat .cat-split{grid-template-columns:1fr}#cat .cat-groups{position:static;max-height:none;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;padding:8px}#cat .cat-groups .cat-grow,#cat .cat-groups>.cat-g{width:auto;flex:none;white-space:nowrap}#cat .cat-gh{flex:none;padding:0 6px}#cat .cat-grow .iconbtn{display:none}#cat .cat-two,#cat .cat-opf .cat-grid{grid-template-columns:1fr}}
+#cat .cat-in{color:var(--ok-ink)}#cat .kpi .cat-out{color:var(--danger-ink)}
+#cat .cat-two>.card{margin:0}

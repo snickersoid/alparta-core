@@ -1,0 +1,14 @@
+/* parts: warehouses and storage locations (09.12.2026) */
+.whgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px;margin-bottom:18px}
+.whc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:border-color .12s,box-shadow .12s,transform .12s var(--ease)}
+.whc:hover{border-color:var(--blue);box-shadow:var(--sh2)}.whc.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--info-bd)}.whc.arch{opacity:.7;border-style:dashed}
+.whc h3{margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.whc .nums{display:flex;gap:18px;flex-wrap:wrap}.whc .nums div{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}.whc .nums b{font-size:var(--fs-lg);color:var(--ink)}
+.loc{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);margin-bottom:6px}
+.loc .nm{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700}.loc .nm .i{color:var(--muted);flex:none}.loc .q{color:var(--muted);font-size:var(--fs-sm);white-space:nowrap}.loc .ac{display:flex;gap:6px}
+.loc.d1{margin-left:20px}.loc.d2{margin-left:40px}.loc.d3{margin-left:60px}.loc.arch{opacity:.55}
+.whsel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.whsel label{font-size:var(--fs-sm);color:var(--muted);font-weight:700;margin:0}
+.trline{display:grid;grid-template-columns:minmax(0,3fr) 90px minmax(0,2fr) auto;gap:10px;align-items:center;margin-bottom:8px}
+.trline .nm small{display:block;color:var(--muted)}
+.sugg{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);max-height:260px;overflow:auto;margin-top:6px}.sugg div{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line)}.sugg div:last-child{border:0}.sugg div:hover{background:var(--surface2)}
+@media(max-width:760px){.loc{grid-template-columns:1fr auto}.loc .q{grid-column:1}.loc .ac{grid-column:2;grid-row:1 / span 2}.trline{grid-template-columns:1fr 80px}.trline .nm{grid-column:1 / -1}.loc.d1{margin-left:12px}.loc.d2{margin-left:24px}.loc.d3{margin-left:36px}}
+.card.flat td input{padding:5px 8px;min-height:0;height:34px}.card.flat td .btn.sm{padding:4px 8px}

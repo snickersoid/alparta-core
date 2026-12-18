@@ -1,0 +1,80 @@
+/* Accounting: local styles on top of the design system (tokens.css/components.css). Only what is missing from components.css */
+.pos{color:var(--ok-ink)}.neg{color:var(--danger-ink)}
+.boot{padding:40px;text-align:center;color:var(--muted)}
+#app .acc-nav{margin-bottom:18px}
+#app .acc-nav button{display:inline-flex;align-items:center;gap:7px}#app .acc-nav .i{width:18px;height:18px}
+.acc-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#app .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#app .row.sp{justify-content:space-between}
+.fld{margin-bottom:12px}.fld label{margin:0 0 5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}
+#app .card{margin-bottom:16px}#app .card+.card{margin-top:0}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}.big .btn{padding:16px 10px;font-size:16px;border-radius:var(--r-lg)}
+.dash-hero{margin-bottom:18px}.dash-hero .btn.ghost{background:rgba(255,255,255,.16);color:#fff}
+/* KPI: markup .l/.v/.s -> look .kh/.kv/.ks */
+.kpi .l{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:700;font-size:var(--fs-sm)}.kpi .l .i{color:var(--blue)}
+.kpi .v{font-size:26px;font-weight:800;letter-spacing:-.03em;margin-top:8px;line-height:1.1;font-variant-numeric:tabular-nums}.kpi .v.sm{font-size:16px}
+.kpi .s{font-size:12.5px;color:var(--muted);margin-top:4px}
+.kpi.total{background:var(--grad);border:0;color:#fff;box-shadow:var(--sh-blue)}.kpi.total .l,.kpi.total .s{color:#dbeaff}
+.kpi .v.pos,.kpi .v.neg{color:inherit}.kpi .v.pos{color:var(--ok-ink)}.kpi .v.neg{color:var(--danger-ink)}
+/* tables */
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl .acts,.tbl td.acts{white-space:nowrap;text-align:right}
+.tbl .acts .btn+.btn{margin-left:4px}
+.btn.warn{background:var(--danger-bg);color:var(--danger-ink);box-shadow:none}.btn.warn:hover{background:var(--danger-bd);box-shadow:none}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.bar{height:9px;border-radius:5px;background:var(--surface3);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--grad);border-radius:5px}.bar.r i{background:var(--grad-warm)}
+.cat{margin-bottom:10px}.cat .t{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.chart{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:8px;overflow-x:auto;padding-bottom:2px}
+.chart .c{flex:1 1 8px;min-width:6px;max-width:26px;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;height:100%}
+.chart .c i{display:block;border-radius:3px 3px 0 0}.chart .c .i{background:var(--ok)}.chart .c .e{background:var(--danger)}
+.chip{display:inline-block;min-width:34px;text-align:center;padding:1px 7px;border-radius:7px;background:var(--info-bg);color:var(--info-ink);font-weight:800;font-size:12.5px;font-variant-numeric:tabular-nums}
+.sm{font-size:12.5px}
+.tbl tr.red td{color:var(--danger-ink);background:var(--danger-bg)}.tbl tr.red .chip{background:var(--danger-bd);color:var(--danger-ink)}
+.tbl tr.dead td{color:var(--faint);text-decoration:line-through}.tbl tr.dead td .bd{text-decoration:none}
+.tbl tr.grp td{background:var(--surface3);font-weight:700}
+.tbl tr.tot td{border-top:2px solid var(--ink);background:var(--surface2);font-weight:800}
+.tbl.osvt tr[data-card]{cursor:pointer}
+.pbar .tabs{margin:0}
+.note.pv .pl{margin-top:6px;line-height:1.8}.note.pv .arrow,.arrow{color:var(--faint);margin:0 2px}
+.note.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn-ink)}
+details.adv{margin:2px 0 8px}details.adv summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13.5px;padding:4px 0}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;color:var(--ink)}
+.catmap{margin-bottom:8px}
+.bl{padding:7px 0;border-bottom:1px solid var(--line)}.bl.hd{background:var(--surface3);padding:8px 10px;border-radius:var(--r-sm);margin-top:8px;border-bottom:0}.bl.sub{padding-left:16px;color:var(--ink2)}.bl.tot{border-top:2px solid var(--ink);margin-top:6px;border-bottom:0}.bl.big2{font-size:18px}
+.sum{font-size:18px;font-weight:800;text-align:right;margin-top:8px}
+/* act/receipt line items */
+.li{display:grid;grid-template-columns:1fr 70px 100px 32px;gap:6px;margin-bottom:6px;align-items:center}
+.li .x{cursor:pointer;color:var(--danger);text-align:center;font-weight:800;border:0;background:transparent;display:grid;place-items:center;height:36px}
+/* income/expense toggle in the modal */
+.acc-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.acc-seg button{cursor:pointer;border:0;font:inherit;text-align:center;padding:12px;border-radius:var(--r-md);font-weight:800;background:var(--surface3);color:var(--muted);display:flex;gap:6px;align-items:center;justify-content:center}
+.acc-seg button.on.in{background:var(--ok);color:#fff}.acc-seg button.on.out{background:var(--danger);color:#fff}
+/* modal */
+#modal .modal{max-width:760px}#modal .modal.sm{max-width:480px}
+#modal .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+/* admin (wrapper without a cabinet) */
+.adm{max-width:1000px;margin:0 auto;padding:20px 14px}.adm-h{display:flex;gap:16px;align-items:center;margin-bottom:16px}.adm-h img{width:200px;border-radius:var(--r-lg)}
+.adm .card{margin-bottom:16px}
+/* mobile: tables as cards */
+@media(max-width:820px){
+ .grid2{grid-template-columns:1fr}.grid3,.grid2.two{grid-template-columns:1fr 1fr}
+ .big{gap:8px}.big .btn{font-size:13.5px;padding:13px 4px;flex-direction:column;gap:2px}
+ .tbl.stack.ops tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
+ .tbl.stack.ops td{display:block;padding:0;text-align:left;width:auto}
+ .tbl.stack.ops td:before{display:none}
+ .tbl.stack.ops td[data-l=Контрагент]{grid-area:1/1;font-weight:700}.tbl.stack.ops td[data-l=Сумма]{grid-area:1/2;text-align:right;font-size:16px}.tbl.stack.ops td[data-l=Категория]{grid-area:2/1;color:var(--muted);font-size:13px}.tbl.stack.ops td[data-l=Дата]{grid-area:2/2;text-align:right;color:var(--muted);font-size:13px}.tbl.stack.ops td[data-l=Тип],.tbl.stack.ops td[data-l=Счёт]{display:none}.tbl.stack.ops td[data-l=Комментарий]{grid-area:3/1/4/3;color:var(--muted);font-size:13px}.tbl.stack.ops td.acts{grid-area:4/1/5/3;text-align:left}
+ .tbl.stack thead{display:none}.tbl.stack,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:100%}
+ .tbl.stack tr{border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;margin-bottom:8px;background:var(--surface)}
+ .tbl.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:10px;text-align:right;background:transparent!important}
+ .tbl.stack td:before{content:attr(data-l);color:var(--muted);font-size:12px;font-weight:700;text-align:left;flex:0 0 38%}
+ .tbl.stack td.acts{justify-content:flex-end;flex-wrap:wrap;padding-top:6px}.tbl.stack td.acts:before{display:none}
+ .tbl.stack td:empty{display:none}
+ .tbl.stack.osvt td:before{flex:0 0 46%}
+ .tbl.stack tr.tot{background:var(--surface2)}
+ .tbl.stack.led td[data-l="Документ-основание"],.tbl.stack.led td[data-l="Комментарий"]{text-align:right}
+ .li{grid-template-columns:1fr 56px 84px 32px}
+ #modal.modal-bg{align-items:flex-end;padding:0}#modal .modal{border-radius:var(--r-xl) var(--r-xl) 0 0;max-height:94vh}
+ .adm-h{flex-direction:column;align-items:flex-start}.adm-h img{width:100%}
+ .kpi .v{font-size:20px}
+}
+@media print{.side,.top,.bnav,.acc-nav,.acc-actions,.btn{display:none!important}.main{padding:0}}

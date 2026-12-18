@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "beta": true,
+  "free_until": "2026-12-31T23:59:59+03:00",
+  "note": "The only place for the end date of the free period. After the date access is not closed and billing is not enabled automatically."
+}

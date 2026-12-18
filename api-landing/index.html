@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ru" data-lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALPARTA API и MCP — данные об автозапчастях для разработчиков и ИИ-агентов</title>
+<meta name="description" content="REST API и MCP-сервер ALPARTA: поиск запчастей, кроссы, каталог брендов и автомобилей, расшифровка VIN. Бесплатно 50 запросов в сутки.">
+<link rel="canonical" href="https://alparta.ru/api/">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preload" href="/fonts/manrope-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Manrope;font-weight:200 800;font-display:swap;src:url(/fonts/manrope-cyr.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Manrope;font-weight:200 800;font-display:swap;src:url(/fonts/manrope-lat.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF}
+:root{--navy:#0a1a3f;--navy2:#0f2a66;--blue:#0a5bd8;--blue2:#0848b0;--sky:#18b0f5;--ink:#0f1b33;--muted:#5d6b85;--line:#e3e8f2;--bg:#f5f7fb;--ok:#12a660;--amber:#fbc431;--r:18px;--grad:linear-gradient(120deg,#0a3fa8 0%,#0a5bd8 45%,#18b0f5 100%)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:16px/1.6 Manrope,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.015em}a{color:var(--blue);text-decoration:none}
+img{max-width:100%}
+.c{max-width:1180px;margin:0 auto;padding:0 20px}
+/* язык */
+html[data-lang=ru] .en,html[data-lang=en] .ru{display:none!important}
+/* кнопки */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;font:inherit;font-weight:700;padding:12px 22px;border-radius:12px;background:var(--blue);color:#fff;transition:.15s;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}.btn.lg{padding:15px 28px;font-size:16px}.btn.sm{padding:8px 14px;font-size:14px}
+.btn.grad{background:var(--grad);box-shadow:0 10px 26px rgba(10,91,216,.35)}
+.btn.ghost{background:#eaf0fb;color:var(--navy2)}.btn.line{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.btn.dis{background:#e8ecf5;color:#7b88a3;cursor:default;filter:none}
+/* шапка */
+.hdr{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.hdr .c{display:flex;align-items:center;justify-content:space-between;height:66px;gap:14px}
+.logo{display:flex;align-items:center;gap:10px}.logo .m{height:34px;width:34px}.logo .w{height:17px;width:auto}
+.logo .tag{font-weight:800;font-size:13px;color:var(--blue);background:#eaf0fb;border-radius:8px;padding:3px 9px;margin-left:4px}
+.nav{display:flex;gap:24px}.nav a{color:var(--ink);font-weight:600;font-size:15px}.nav a:hover{color:var(--blue)}
+.act{display:flex;gap:10px;align-items:center}
+.lang{display:inline-flex;background:#eaf0fb;border-radius:10px;padding:3px}.lang button{border:0;background:transparent;font:inherit;font-weight:800;font-size:13px;padding:6px 11px;border-radius:8px;color:var(--navy2);cursor:pointer}
+html[data-lang=ru] .lang [data-l=ru],html[data-lang=en] .lang [data-l=en]{background:#fff;box-shadow:0 1px 4px rgba(10,26,63,.18);color:var(--blue)}
+/* hero */
+.hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(900px 520px at 85% -5%,rgba(24,176,245,.38),transparent 62%),radial-gradient(600px 400px at 0% 100%,rgba(10,91,216,.45),transparent 60%),linear-gradient(160deg,#071333 0%,#0a1a3f 55%,#0b2a6e 100%)}
+.hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(180deg,#000 0%,transparent 85%)}
+.hero .c{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding-top:64px;padding-bottom:56px}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:#cfe3ff}
+.hero h1{font-size:clamp(34px,5vw,56px);font-weight:800;margin:18px 0 16px}
+.hero h1 span{background:linear-gradient(90deg,#7fd3ff,#18b0f5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{font-size:18px;color:#bcd0f1;max-width:560px;margin:0 0 26px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px;max-width:600px}
+.stat{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);border-radius:16px;padding:14px 16px}
+.stat b{display:block;font-size:26px;font-weight:800;color:#fff;line-height:1.1}.stat>span{font-size:13px;color:#a9c0e6}
+.art{position:relative;min-height:400px}
+.code{position:relative;z-index:2;background:rgba(7,16,40,.85);border-radius:18px;box-shadow:0 30px 70px rgba(0,0,0,.45),inset 0 0 0 1px rgba(127,211,255,.22);overflow:hidden;margin:46px 0 0 18px}
+.code .bar{display:flex;gap:7px;padding:12px 14px;background:rgba(255,255,255,.05)}.code .bar i{width:10px;height:10px;border-radius:50%;background:#3a4a74}
+pre{margin:0;font:13.5px/1.65 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;overflow:auto}
+.code pre{padding:16px 18px;color:#cfe0ff}
+.k{color:#7fd3ff}.s{color:#ffd37a}.g{color:#8fe3b4}.d{color:#6f82ad}
+.fl{position:absolute;z-index:3;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45));animation:fl 6s ease-in-out infinite}
+.fl.a{width:150px;right:-6px;top:-14px}.fl.b{width:120px;left:-26px;bottom:-16px;animation-delay:-2s}.fl.c2{width:110px;right:24px;bottom:-34px;animation-delay:-4s}
+@keyframes fl{50%{transform:translateY(-12px)}}
+@media (prefers-reduced-motion:reduce){.fl{animation:none}html{scroll-behavior:auto}}
+/* секции */
+section{padding:72px 0}section.alt{background:#fff}
+.eyebrow{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);margin-bottom:10px}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:800}
+.lead{color:var(--muted);font-size:18px;max-width:700px;margin:12px 0 0}
+.grid{display:grid;gap:18px;margin-top:36px}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:#fff;border-radius:var(--r);padding:24px;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(10,26,63,.06);border:1px solid var(--line)}
+.card img{width:84px;height:84px;object-fit:contain;margin:-6px 0 6px -6px}
+.card h3{font-size:19px;margin:6px 0 8px}.card p{margin:0;color:var(--muted);font-size:15px}
+.card code{font:13px ui-monospace,Consolas,monospace;background:#eef3fc;border-radius:6px;padding:2px 6px;color:var(--navy2)}
+/* вкладки кода */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:28px 0 0}
+.tab{border:0;font:inherit;font-weight:700;font-size:14px;padding:9px 16px;border-radius:10px;background:#eaf0fb;color:var(--navy2);cursor:pointer}
+.tab.on{background:var(--navy);color:#fff}
+.panel{display:none;margin-top:14px;position:relative}.panel.on{display:block}
+.panel pre{background:#0a1a3f;color:#d6e4ff;border-radius:16px;padding:20px 22px;box-shadow:0 20px 50px rgba(10,26,63,.25)}
+.copy{position:absolute;top:10px;right:10px;border:0;background:rgba(255,255,255,.12);color:#cfe3ff;font:700 12px Manrope,sans-serif;padding:6px 11px;border-radius:8px;cursor:pointer}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start}
+.mcp-art{display:flex;justify-content:center}.mcp-art img{width:min(260px,70%);filter:drop-shadow(0 22px 30px rgba(10,26,63,.28))}
+ul.ck{list-style:none;padding:0;margin:18px 0 0}ul.ck li{padding:6px 0 6px 30px;position:relative;color:var(--ink)}
+ul.ck li:before{content:"";position:absolute;left:0;top:11px;width:18px;height:18px;border-radius:50%;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.3 3.3L15 7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+/* тарифы */
+.plans{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:36px;align-items:stretch}
+.plan{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px 18px;display:flex;flex-direction:column;position:relative}
+.plan.hot{background:linear-gradient(170deg,#0a1a3f,#0f2a66);color:#fff;border:0;box-shadow:0 24px 50px rgba(10,42,102,.35);transform:translateY(-8px)}
+.plan .nm{font-weight:800;font-size:18px}.plan .pr{font-size:30px;font-weight:800;margin:10px 0 2px;line-height:1.1}.plan .pr small{font-size:14px;font-weight:600;color:var(--muted)}
+.plan.hot .pr small,.plan.hot li{color:#bcd0f1}
+.plan .ov{font-size:13px;color:var(--muted);min-height:20px}.plan.hot .ov{color:#9fb8e6}
+.plan ul{list-style:none;padding:0;margin:14px 0 18px;flex:1;font-size:14.5px}.plan li{padding:5px 0;border-top:1px solid rgba(120,140,180,.18)}
+.plan li b{font-weight:800}
+.badge{position:absolute;top:-12px;left:18px;background:var(--amber);color:#3a2a00;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px}
+.soon{display:inline-block;font-size:12px;font-weight:800;background:#fff3d6;color:#8a5b00;border-radius:999px;padding:3px 10px;margin-left:6px;vertical-align:middle}
+.vin{margin-top:22px;display:grid;grid-template-columns:110px 1fr;gap:22px;align-items:center;background:linear-gradient(120deg,#fff,#eef4ff);border:1px solid #cfe0fb;border-radius:var(--r);padding:20px 26px}
+.vin img{width:100px;height:100px;object-fit:contain}
+.vin h3{font-size:21px;margin-bottom:6px}.vin p{margin:0 0 12px;color:var(--muted);font-size:15px}
+.packs{display:flex;gap:10px;flex-wrap:wrap}.packs span{background:#fff;border:1px solid #cfe0fb;border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px}.packs em{font-style:normal;color:var(--muted);font-weight:600;font-size:13px}
+.note{margin-top:14px;font-size:14px;color:var(--muted)}
+/* faq */
+details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 20px;margin-top:12px}
+summary{cursor:pointer;font-weight:700;padding:17px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}summary:after{content:"+";font-size:22px;color:var(--blue);line-height:1}
+details[open] summary:after{content:"–"}details p{margin:0 0 16px;color:var(--muted)}
+/* cta */
+.final{color:#fff;text-align:center;background:radial-gradient(700px 300px at 50% 0%,rgba(24,176,245,.35),transparent 65%),linear-gradient(160deg,#071333,#0a2566);border-radius:28px;padding:56px 24px;margin:0 0 72px}
+.final h2{color:#fff}.final p{color:#bcd0f1;max-width:600px;margin:12px auto 26px;font-size:18px}.final .cta{justify-content:center}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px}
+footer .c{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+/* адаптив */
+@media (max-width:1060px){.plans{grid-template-columns:repeat(2,1fr)}.plan.hot{transform:none}}
+@media (max-width:900px){.hero .c{grid-template-columns:1fr;padding-top:40px}.art{min-height:0;margin-top:10px}.code{margin:20px 0 0}.fl.a{width:100px;right:0;top:-34px}.fl.b{width:84px;left:-6px;bottom:-24px}.fl.c2{display:none}.g3,.g2,.two{grid-template-columns:1fr}.nav{display:none}.vin{grid-template-columns:1fr;text-align:left}.vin img{width:72px;height:72px}}
+@media (max-width:560px){.plans{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}.logo .tag{display:none}.act .btn{padding:8px 12px;font-size:13px}section{padding:52px 0}.hero p.sub{font-size:16px}.cta .btn{width:100%}.final{border-radius:20px;padding:40px 18px}}
+.hero .c>*,.two>*,.plan,.vin>*,.card{min-width:0}body{overflow-x:hidden}
+.plan.ent .pr{font-size:24px}.panel pre{padding-right:64px}.code pre{max-width:100%}
+@media (max-width:560px){.stat b{font-size:22px}.hero h1{font-size:32px}.code pre{font-size:12px}.panel pre{font-size:12.5px}}
+@media (max-width:560px){.logo .w{height:14px;width:auto;flex-shrink:0}.logo{gap:6px}.act{gap:6px}.lang button{padding:5px 8px}.fl.b{display:none}.hdr .c{gap:8px}}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="c">
+  <a class="logo" href="https://alparta.ru/" aria-label="ALPARTA"><img class="m" src="/mark-96.png" alt="" width="34" height="34"><img class="w" src="/word-sm-300.png" alt="ALPARTA" width="129" height="17"><span class="tag">API</span></a>
+  <nav class="nav">
+    <a href="#inside"><span class="ru">Что внутри</span><span class="en">What's inside</span></a>
+    <a href="#code"><span class="ru">Примеры</span><span class="en">Examples</span></a>
+    <a href="#mcp">MCP</a>
+    <a href="#pricing"><span class="ru">Тарифы</span><span class="en">Pricing</span></a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="act">
+    <div class="lang" role="group" aria-label="Language"><button data-l="ru" type="button">RU</button><button data-l="en" type="button">EN</button></div>
+    <a class="btn grad sm" data-key href="#"><span class="ru">Получить ключ</span><span class="en">Get a free key</span></a>
+  </div>
+</div></header>
+
+<main>
+<div class="hero"><div class="c">
+  <div>
+    <span class="pill"><span class="ru">REST API · MCP-сервер · один ключ</span><span class="en">REST API · MCP server · one key</span></span>
+    <h1><span class="ru">Данные о запчастях <span>по API и MCP</span></span><span class="en">Auto parts data <span>via API and MCP</span></span></h1>
+    <p class="sub"><span class="ru">Поиск по артикулу, кроссы и аналоги, карточки деталей, каталог брендов и машин и расшифровка VIN. Подключается за пять минут — из кода или напрямую из Claude, Cursor и ChatGPT.</span><span class="en">Part number search, cross-references and analogs, part details, a brand and vehicle catalog and VIN decoding. Connect in five minutes — from code or straight from Claude, Cursor and ChatGPT.</span></p>
+    <div class="cta">
+      <a class="btn grad lg" data-key href="#"><span class="ru">Получить ключ бесплатно</span><span class="en">Get a free key</span></a>
+      <a class="btn line lg" href="#code"><span class="ru">Смотреть примеры</span><span class="en">See examples</span></a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b><span class="ru">31,2 млн</span><span class="en">31.2 M</span></b><span class="ru">артикулов запчастей</span><span class="en">part numbers</span></div>
+      <div class="stat"><b>508+ <span class="ru">млн</span><span class="en">M</span></b><span class="ru">кроссов и OEM-номеров</span><span class="en">crosses and OEM numbers</span></div>
+      <div class="stat"><b>50</b><span class="ru">бесплатных запросов в сутки</span><span class="en">free requests per day</span></div>
+    </div>
+  </div>
+  <div class="art">
+    <img class="fl a" src="/api-land/img/l2-code.webp" alt="" width="150" height="150">
+    <div class="code" aria-label="curl example">
+      <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="d"># search by part number</span>
+<span class="k">curl</span> <span class="s">"https://api.alparta.ru/v1/parts/search?q=04465-02220"</span> \
+  -H <span class="s">"Authorization: Bearer $API_KEY"</span>
+
+<span class="d"># crosses and analogs</span>
+<span class="k">curl</span> <span class="s">".../v1/parts/{id}/crosses"</span> -H <span class="s">"Authorization: ..."</span>
+
+<span class="g">200 OK</span> <span class="d">· JSON · source: ALPARTA</span></pre>
+    </div>
+    <img class="fl b" src="/api-land/img/database.webp" alt="" width="120" height="120" loading="lazy">
+    <img class="fl c2" src="/api-land/img/l2-api.webp" alt="" width="110" height="110" loading="lazy">
+  </div>
+</div></div>
+
+<section id="inside"><div class="c">
+  <div class="eyebrow"><span class="ru">Что внутри</span><span class="en">What's inside</span></div>
+  <h2><span class="ru">Всё, что нужно для подбора запчастей</span><span class="en">Everything you need for parts lookup</span></h2>
+  <p class="lead"><span class="ru">Единая база ALPARTA, которая пополняется каждый день. Один ключ, одна квота — и для REST, и для MCP.</span><span class="en">One ALPARTA database, updated every day. One key and one quota — for both REST and MCP.</span></p>
+  <div class="grid g3">
+    <div class="card"><img src="/api-land/img/l2-search.webp" alt="" loading="lazy"><h3><span class="ru">Поиск запчастей</span><span class="en">Part search</span></h3><p><span class="ru">По артикулу (OEM и аналоги), названию или ключевым словам. <code>/v1/parts/search</code></span><span class="en">By part number (OEM and aftermarket), name or keywords. <code>/v1/parts/search</code></span></p></div>
+    <div class="card"><img src="/api-land/img/crosses.webp" alt="" loading="lazy"><h3><span class="ru">Кроссы и аналоги</span><span class="en">Crosses and analogs</span></h3><p><span class="ru">Оригинальные номера и взаимозаменяемые аналоги разных брендов. <code>/crosses</code></span><span class="en">Original numbers and interchangeable analogs across brands. <code>/crosses</code></span></p></div>
+    <div class="card"><img src="/api-land/img/database.webp" alt="" loading="lazy"><h3><span class="ru">Карточка детали</span><span class="en">Part details</span></h3><p><span class="ru">Бренд, артикул, название и характеристики по id из поиска. <code>/v1/parts/{id}</code></span><span class="en">Brand, number, name and attributes by the id from search. <code>/v1/parts/{id}</code></span></p></div>
+    <div class="card"><img src="/api-land/img/fitment.webp" alt="" loading="lazy"><h3><span class="ru">Каталог автомобилей и брендов</span><span class="en">Vehicle and brand catalog</span></h3><p><span class="ru">Марка — модель — модификация, список производителей запчастей. <code>/vehicles</code> <code>/brands</code></span><span class="en">Make — model — modification and a list of parts manufacturers. <code>/vehicles</code> <code>/brands</code></span></p></div>
+    <div class="card"><img src="/api-land/img/vin.webp" alt="" loading="lazy"><h3><span class="ru">Расшифровка VIN</span><span class="en">VIN decoding</span></h3><p><span class="ru">Марка, модель, год, двигатель, комплектация. Всегда платно, поштучно. <code>/v1/vin/{vin}</code></span><span class="en">Make, model, year, engine, equipment. Always paid, per VIN. <code>/v1/vin/{vin}</code></span></p></div>
+    <div class="card"><img src="/api-land/img/l2-api.webp" alt="" loading="lazy"><h3><span class="ru">MCP для ИИ-агентов</span><span class="en">MCP for AI agents</span></h3><p><span class="ru">Те же данные как инструменты для Claude, Cursor, VS Code и OpenAI API. Тот же ключ и квота.</span><span class="en">The same data as tools for Claude, Cursor, VS Code and the OpenAI API. Same key and quota.</span></p></div>
+  </div>
+</div></section>
+
+<section class="alt" id="code"><div class="c">
+  <div class="eyebrow"><span class="ru">Быстрый старт</span><span class="en">Quick start</span></div>
+  <h2><span class="ru">Первый запрос — через минуту</span><span class="en">Your first request in a minute</span></h2>
+  <p class="lead"><span class="ru">Получите ключ, подставьте его в заголовок <code>Authorization: Bearer</code> — и вперёд. Ответы в JSON.</span><span class="en">Get a key, put it into the <code>Authorization: Bearer</code> header and go. JSON responses.</span></p>
+  <div class="tabs" role="tablist" data-group="rest"><button class="tab on" data-t="curl">curl</button><button class="tab" data-t="py">Python</button><button class="tab" data-t="js">JavaScript</button></div>
+  <div class="panel on" data-g="rest" data-t="curl"><button class="copy">copy</button><pre>curl "https://api.alparta.ru/v1/parts/search?q=04465-02220&amp;limit=5" \
+  -H "Authorization: Bearer $API_KEY"
+
+# кроссы найденной детали / crosses of the found part
+curl "https://api.alparta.ru/v1/parts/{part_id}/crosses" \
+  -H "Authorization: Bearer $API_KEY"
+
+# расшифровка VIN (платно) / VIN decode (paid)
+curl "https://api.alparta.ru/v1/vin/XTA21099012345678" \
+  -H "Authorization: Bearer $API_KEY"</pre></div>
+  <div class="panel" data-g="rest" data-t="py"><button class="copy">copy</button><pre>import requests
+
+API = "https://api.alparta.ru/v1"
+H = {"Authorization": "Bearer $API_KEY"}
+
+found = requests.get(f"{API}/parts/search", params={"q": "04465-02220", "limit": 5}, headers=H).json()
+part_id = found["items"][0]["id"]          # поле ответа / response field
+crosses = requests.get(f"{API}/parts/{part_id}/crosses", headers=H).json()
+print(crosses)</pre></div>
+  <div class="panel" data-g="rest" data-t="js"><button class="copy">copy</button><pre>const API = "https://api.alparta.ru/v1";
+const headers = { Authorization: "Bearer $API_KEY" };
+
+const found = await (await fetch(`${API}/parts/search?q=04465-02220&amp;limit=5`, { headers })).json();
+const id = found.items[0].id;              // поле ответа / response field
+const crosses = await (await fetch(`${API}/parts/${id}/crosses`, { headers })).json();
+console.log(crosses);</pre></div>
+  <p class="note"><span class="ru">Остаток квоты и тариф — <code>GET /v1/usage</code> (бесплатно). Полная документация — по кнопке «Документация».</span><span class="en">Remaining quota and plan — <code>GET /v1/usage</code> (free). Full reference — see the Documentation button.</span> <a data-docs href="#"><span class="ru">Документация →</span><span class="en">Documentation →</span></a></p>
+</div></section>
+
+<section id="mcp"><div class="c two">
+  <div>
+    <div class="eyebrow">MCP</div>
+    <h2><span class="ru">Подключите ALPARTA к вашему ИИ-агенту</span><span class="en">Plug ALPARTA into your AI agent</span></h2>
+    <p class="lead"><span class="ru">Model Context Protocol: агент сам ищет детали и смотрит кроссы и аналоги. Адрес <b>https://mcp.alparta.ru/mcp</b>, тот же ключ, что и для REST.</span><span class="en">Model Context Protocol: the agent searches parts and checks crosses and analogs on its own. Endpoint <b>https://mcp.alparta.ru/mcp</b>, the same key as REST.</span></p>
+    <ul class="ck">
+      <li><span class="ru">Инструменты: поиск, карточка, кроссы, бренды, авто, VIN, расход квоты</span><span class="en">Tools: search, part details, crosses, brands, vehicles, VIN, usage</span></li>
+      <li><span class="ru">Доступно на тарифе Pro и выше</span><span class="en">Available on the Pro plan and above</span></li>
+      <li><span class="ru">Вызов инструмента — 1 запрос из общей квоты</span><span class="en">A tool call costs 1 request of the shared quota</span></li>
+    </ul>
+    <div class="mcp-art" style="justify-content:flex-start;margin-top:18px"><img src="/api-land/img/l2-api.webp" alt="" style="width:130px" loading="lazy"></div>
+  </div>
+  <div>
+    <div class="tabs" style="margin-top:0" data-group="mcp"><button class="tab on" data-t="cc">Claude Code</button><button class="tab" data-t="cu">Cursor</button><button class="tab" data-t="vs">VS Code</button><button class="tab" data-t="cd">Claude Desktop</button><button class="tab" data-t="oa">ChatGPT / OpenAI</button></div>
+    <div class="panel on" data-g="mcp" data-t="cc"><button class="copy">copy</button><pre>claude mcp add --transport http alparta https://mcp.alparta.ru/mcp \
+  --header "Authorization: Bearer $API_KEY"</pre></div>
+    <div class="panel" data-g="mcp" data-t="cu"><button class="copy">copy</button><pre>// ~/.cursor/mcp.json
+{
+  "mcpServers": {
+    "alparta": {
+      "url": "https://mcp.alparta.ru/mcp",
+      "headers": { "Authorization": "Bearer $API_KEY" }
+    }
+  }
+}</pre></div>
+    <div class="panel" data-g="mcp" data-t="vs"><button class="copy">copy</button><pre>// .vscode/mcp.json
+{
+  "servers": {
+    "alparta": {
+      "type": "http",
+      "url": "https://mcp.alparta.ru/mcp",
+      "headers": { "Authorization": "Bearer $API_KEY" }
+    }
+  }
+}</pre></div>
+    <div class="panel" data-g="mcp" data-t="cd"><button class="copy">copy</button><pre>// claude_desktop_config.json
+{
+  "mcpServers": {
+    "alparta": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://mcp.alparta.ru/mcp",
+               "--header", "Authorization:${AUTH}"],
+      "env": { "AUTH": "Bearer $API_KEY" }
+    }
+  }
+}</pre></div>
+    <div class="panel" data-g="mcp" data-t="oa"><button class="copy">copy</button><pre># OpenAI Responses API
+client.responses.create(
+  model="gpt-5",
+  input="найди аналоги 04465-02220",
+  tools=[{"type": "mcp", "server_label": "alparta",
+          "server_url": "https://mcp.alparta.ru/mcp",
+          "authorization": "ak_live_XXXX",
+          "require_approval": "never"}])</pre></div>
+    <p class="note"><a data-mcpdocs href="#"><span class="ru">Подробная инструкция MCP →</span><span class="en">Full MCP guide →</span></a></p>
+  </div>
+</div></section>
+
+<section class="alt" id="pricing"><div class="c">
+  <div class="eyebrow"><span class="ru">Тарифы</span><span class="en">Pricing</span></div>
+  <h2><span class="ru">Платите за запросы, а не за доступ</span><span class="en">Pay for requests, not for access</span></h2>
+  <p class="lead"><span class="ru">Начните бесплатно: 50 запросов в сутки без карты. При годовой оплате — скидка 20%. Цены в рублях, оплата через ALPARTA.</span><span class="en">Start free: 50 requests a day, no card. 20% off on annual billing. <b>Free is available now;</b> paid plans in USD are coming soon — leave a request and we will tell you first.</span></p>
+  <div class="plans">
+    <div class="plan"><div class="nm">Free</div><div class="pr">0 <small class="ru">₽</small><small class="en">$</small></div><div class="ov"><span class="ru">навсегда</span><span class="en">forever</span></div>
+      <ul><li><b>50</b> <span class="ru">запросов в сутки</span><span class="en">requests / day</span></li><li>1 rps</li><li>REST API</li><li><span class="ru">VIN — 15 ₽ за штуку</span><span class="en">VIN — $0.20 each</span></li></ul>
+      <a class="btn ghost" data-key href="#"><span class="ru">Получить ключ</span><span class="en">Get a free key</span></a></div>
+    <div class="plan"><div class="nm">Start</div>
+      <div class="pr"><span class="ru">1 990 ₽</span><span class="en">$25</span> <small><span class="ru">/ мес</span><span class="en">/ mo</span></small><span class="en soon">soon</span></div><div class="ov"><span class="ru">сверх лимита 0,25 ₽ за запрос</span><span class="en">overage $0.003 per request</span></div>
+      <ul><li><b>10 000</b> <span class="ru">запросов в месяц</span><span class="en">requests / month</span></li><li>5 rps</li><li>REST API</li><li><span class="ru">VIN — 15 ₽ за штуку</span><span class="en">VIN — $0.20 each</span></li></ul>
+      <a class="btn ghost pay" data-key href="#"><span class="ru">Выбрать Start</span><span class="en">Start free instead</span></a></div>
+    <div class="plan hot"><span class="badge"><span class="ru">Популярный</span><span class="en">Popular</span></span><div class="nm">Pro</div>
+      <div class="pr"><span class="ru">7 990 ₽</span><span class="en">$99</span> <small><span class="ru">/ мес</span><span class="en">/ mo</span></small><span class="en soon">soon</span></div><div class="ov"><span class="ru">сверх лимита 0,10 ₽ за запрос</span><span class="en">overage $0.0012 per request</span></div>
+      <ul><li><b>100 000</b> <span class="ru">запросов в месяц</span><span class="en">requests / month</span></li><li>20 rps</li><li>REST API + <b>MCP</b></li><li><span class="ru">VIN — 12 ₽ за штуку</span><span class="en">VIN — cheaper per piece</span></li></ul>
+      <a class="btn grad pay" data-key href="#"><span class="ru">Выбрать Pro</span><span class="en">Start free instead</span></a></div>
+    <div class="plan"><div class="nm">Business</div>
+      <div class="pr"><span class="ru">24 990 ₽</span><span class="en">$299</span> <small><span class="ru">/ мес</span><span class="en">/ mo</span></small><span class="en soon">soon</span></div><div class="ov"><span class="ru">сверх лимита 0,06 ₽ за запрос</span><span class="en">overage $0.0008 per request</span></div>
+      <ul><li><b>500 000</b> <span class="ru">запросов в месяц</span><span class="en">requests / month</span></li><li>50 rps</li><li>REST API + <b>MCP</b></li><li>SLA 99,5%</li><li><span class="ru">VIN — 8 ₽ за штуку</span><span class="en">VIN — lowest per-piece price</span></li></ul>
+      <a class="btn ghost pay" data-key href="#"><span class="ru">Выбрать Business</span><span class="en">Start free instead</span></a></div>
+    <div class="plan ent"><div class="nm">Enterprise</div>
+      <div class="pr"><span class="ru">от 100 000 ₽</span><span class="en">custom</span></div><div class="ov"><span class="ru">договор, белые IP</span><span class="en">contract, allow-listed IPs</span></div>
+      <ul><li><span class="ru">от 2 млн запросов</span><span class="en">from 2M requests</span></li><li><span class="ru">Индивидуальные лимиты</span><span class="en">Custom limits</span></li><li><span class="ru">Выделенная поддержка</span><span class="en">Dedicated support</span></li></ul>
+      <a class="btn" data-contact href="#"><span class="ru">Связаться</span><span class="en">Contact us</span></a></div>
+  </div>
+  <div class="vin">
+    <img src="/api-land/img/vin.webp" alt="" loading="lazy">
+    <div><h3><span class="ru">VIN — всегда поштучно</span><span class="en">VIN — always per piece</span></h3>
+    <p><span class="ru">Расшифровка VIN не входит в квоту ни на одном тарифе, в том числе на Free: каждая расшифровка списывает баланс или VIN-пакет. 15 ₽ за VIN, дешевле — пакетами.</span><span class="en">VIN decoding is outside the quota on every plan, Free included: each decode is charged to your balance. $0.20 per VIN, cheaper in packs.</span></p>
+    <div class="packs">
+      <span>1 VIN <em><span class="ru">15 ₽</span><span class="en">$0.20</span></em></span>
+      <span>100 VIN <em><span class="ru">1 200 ₽</span><span class="en">$15</span></em></span>
+      <span>1 000 VIN <em><span class="ru">9 000 ₽</span><span class="en">$110</span></em></span>
+      <span>10 000 VIN <em><span class="ru">60 000 ₽</span><span class="en">$720</span></em></span>
+    </div></div>
+  </div>
+  <p class="note"><span class="ru">Единица квоты — один запрос: поиск, карточка, кроссы — по 1. MCP-вызов инструмента — тоже 1 запрос; MCP доступен с тарифа Pro. Оплата в рублях: карты РФ и безналичный счёт.</span><span class="en">One quota unit = one request: search, details and crosses cost 1 each. An MCP tool call also costs 1 request; MCP is available from the Pro plan. Paid plans and payment in USD are not open yet — Free works now.</span></p>
+</div></section>
+
+<section id="faq"><div class="c" style="max-width:860px">
+  <div class="eyebrow">FAQ</div>
+  <h2><span class="ru">Частые вопросы</span><span class="en">Frequently asked questions</span></h2>
+  <details><summary><span class="ru">Что считается запросом?</span><span class="en">What counts as a request?</span></summary><p><span class="ru">Один вызов поиска, карточки или кроссов — это 1 запрос. Вызов инструмента через MCP — тоже 1 запрос. Проверка остатка квоты бесплатна.</span><span class="en">One call to search, part details or crosses is 1 request. An MCP tool call also costs 1 request. Checking your quota is free.</span></p></details>
+  <details><summary><span class="ru">Почему VIN всегда платный?</span><span class="en">Why is VIN always paid?</span></summary><p><span class="ru">Расшифровка VIN — самый затратный запрос, поэтому она тарифицируется отдельно, поштучно, и не входит ни в одну квоту. Без баланса вернётся ошибка 402.</span><span class="en">VIN decoding is the most expensive request, so it is billed separately, per piece, outside any quota. Without balance you get HTTP 402.</span></p></details>
+  <details><summary><span class="ru">Что даёт бесплатный тариф?</span><span class="en">What does Free include?</span></summary><p><span class="ru">50 запросов в сутки и 1 запрос в секунду — достаточно, чтобы попробовать REST API и написать интеграцию (MCP — с тарифа Pro). VIN оплачивается отдельно, поштучно. Сверх квоты API вернёт 429.</span><span class="en">50 requests a day and 1 request per second — enough to try the REST API and build an integration (MCP starts at Pro). VIN is billed separately, per piece. Over the quota the API returns 429.</span></p></details>
+  <details><summary><span class="ru">Откуда данные?</span><span class="en">Where does the data come from?</span></summary><p><span class="ru">Это собственная база ALPARTA: артикулы и кроссы собираются, нормализуются и обновляются каждый день. В ответах API источник — ALPARTA.</span><span class="en">It is ALPARTA's own database: part numbers and crosses are collected, normalized and updated every day. In every response the source is ALPARTA.</span></p></details>
+  <details><summary><span class="ru">Можно ли перепродавать данные или копировать базу?</span><span class="en">Can I resell the data or mirror the database?</span></summary><p><span class="ru">Нет. Тарифы рассчитаны на использование данных в вашем продукте или внутри компании. Массовая выгрузка, зеркалирование и перепродажа запрещены офертой; для особых сценариев есть Enterprise.</span><span class="en">No. Plans are meant for using the data inside your product or company. Bulk export, mirroring and resale are prohibited by the terms; Enterprise covers special cases.</span></p></details>
+  <details><summary><span class="ru">Как подключить MCP?</span><span class="en">How do I connect MCP?</span></summary><p><span class="ru">Укажите адрес https://mcp.alparta.ru/mcp и заголовок Authorization: Bearer с вашим ключом — примеры для Claude Code, Cursor, VS Code, Claude Desktop и OpenAI выше. MCP доступен на тарифе Pro и выше (на Free и Start — ответ 403).</span><span class="en">Use https://mcp.alparta.ru/mcp with an Authorization: Bearer header and your key — examples for Claude Code, Cursor, VS Code, Claude Desktop and OpenAI are above. MCP is available on the Pro plan and above (Free and Start get 403).</span></p></details>
+  <details><summary><span class="ru">Как оплатить?</span><span class="en">How do I pay?</span></summary><p><span class="ru">В рублях: банковская карта или счёт для юрлиц и ИП. Для Enterprise — договор.</span><span class="en">Paid plans for international customers are not open yet; the Free plan is available now. Contact us if you need a paid plan sooner.</span></p></details>
+  <details><summary><span class="ru">Есть ли SLA и поддержка?</span><span class="en">Is there an SLA and support?</span></summary><p><span class="ru">SLA 99,5% — на тарифе Business, индивидуальные условия — в Enterprise. На остальных тарифах поддержка по почте.</span><span class="en">99.5% SLA on Business, custom terms on Enterprise. Email support on the other plans.</span></p></details>
+</div></section>
+
+<div class="c"><div class="final">
+  <h2><span class="ru">Начните с бесплатных 50 запросов в сутки</span><span class="en">Start with 50 free requests a day</span></h2>
+  <p><span class="ru">Ключ — за минуту. Понадобится больше — перейдёте на платный тариф, интеграция не изменится.</span><span class="en">Get a key in a minute. Need more later — upgrade, your integration stays the same.</span></p>
+  <div class="cta"><a class="btn grad lg" data-key href="#"><span class="ru">Получить ключ бесплатно</span><span class="en">Get a free key</span></a><a class="btn line lg" data-contact href="#"><span class="ru">Связаться по Enterprise</span><span class="en">Contact us for Enterprise</span></a></div>
+</div></div>
+</main>
+
+<footer><div class="c"><div>© ALPARTA · <a href="https://alparta.ru/">alparta.ru</a></div><div><a data-docs href="#"><span class="ru">Документация REST</span><span class="en">REST docs</span></a> · <a data-mcpdocs href="#"><span class="ru">Документация MCP</span><span class="en">MCP docs</span></a> · <a href="/api/oferta/"><span class="ru">Оферта</span><span class="en">Terms of Service</span></a> · <a href="/api/privacy/"><span class="ru">Политика ПД</span><span class="en">Privacy</span></a></div></div></footer>
+
+<script src="/api-land/config.js"></script>
+<script>
+(function(){
+var C=window.ALPARTA_API_LANDING||{},root=document.documentElement;
+function setLang(l,save){root.setAttribute('data-lang',l);root.lang=l;if(save)try{localStorage.setItem('alp_api_lang',l)}catch(e){}
+  document.title=l==='en'?'ALPARTA API and MCP — auto parts data for developers and AI agents':'ALPARTA API и MCP — данные об автозапчастях для разработчиков и ИИ-агентов';}
+document.querySelectorAll('.lang button').forEach(function(b){b.onclick=function(){var l=b.dataset.l;var host=l==='en'?C.enHost:C.ruHost;if(host&&location.href.indexOf(host)!==0){location.href=host+'?lang='+l;return}setLang(l,1)}});
+// выбор языка: ?lang= > сохранённый > страна по IP > язык браузера
+var q=(location.search.match(/lang=(ru|en)/)||[])[1],saved;try{saved=localStorage.getItem('alp_api_lang')}catch(e){}
+if(q)setLang(q,1);else if(saved)setLang(saved,0);else{
+  setLang((navigator.language||'ru').toLowerCase().indexOf('ru')===0?'ru':'en',0);
+  if(C.geoUrl)fetch(C.geoUrl,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.c)setLang(j.c==='RU'?'ru':'en',0)}).catch(function(){});
+}
+// ссылки из конфига
+function bind(sel,url){document.querySelectorAll(sel).forEach(function(a){a.href=url})}
+bind('[data-key]',C.keyUrl||'#');bind('[data-docs]',C.docsUrl||'#');bind('[data-mcpdocs]',C.mcpDocsUrl||'#');bind('[data-contact]',C.contactUrl||'#');
+// вкладки
+document.querySelectorAll('.tabs').forEach(function(t){t.onclick=function(e){var b=e.target.closest('.tab');if(!b)return;var g=t.dataset.group;
+  t.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===b)});
+  document.querySelectorAll('.panel[data-g="'+g+'"]').forEach(function(p){p.classList.toggle('on',p.dataset.t===b.dataset.t)})}});
+document.querySelectorAll('.copy').forEach(function(b){b.onclick=function(){var t=b.parentNode.querySelector('pre').innerText;navigator.clipboard&&navigator.clipboard.writeText(t);b.textContent='ok';setTimeout(function(){b.textContent='copy'},1200)}});
+})();
+</script>
+</body>
+</html>
