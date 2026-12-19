@@ -1,44 +1,49 @@
-# Architecture
+# Architecture notes
 
-## Overview
+This document explains how the pieces of alparta-core fit together. For setup and the file map see the [README](../README.md).
 
-`alparta-core` is a monolithic Express application. `server.js` creates the Express app and the main SQLite database (`data/alparta.db`, `better-sqlite3`), then mounts feature modules. Every module is a plain CommonJS file that exports a function receiving the app and a dependency object, for example:
+## Process model
 
-```js
-require('./prices')(app, { db, layout, requireUser, requireAdmin, esc, mail });
-```
-
-Shared helpers (HTML `layout`, `esc`, `requireUser`, `requireAdmin`, `tgNotify`, `mail`, `BASE_URL`, `SECRET`) are passed explicitly; there is no global container. There is no build step: pages are server-rendered HTML strings.
+alparta-core is one Node.js process (Express 5, SQLite through `better-sqlite3`). `server.js` creates the app, loads configuration from environment variables, registers feature modules from the repository root, and finally mounts the service-station modules (`sto/`) before the 404 handler. Most root files export a function that receives the app and the shared helpers and adds its own routes, so a feature can be read in isolation.
 
 ## Request flow
 
-1. Express middleware: canonical host redirect, cookies, optional analytics snippet injection, language detection (`i18n.js`).
-2. Public routes: landing, tariffs, news, partners, `/data`, the SEO catalog (`/zapchasti`, `/stati`), legal pages.
-3. Authenticated routes: the customer account `/lk/*` (`lk.js` and feature modules), the admin panel `/admin/*` (guarded by `ADMIN_EMAILS`).
-4. API routes for the widget, the browser extension, payment webhooks and bots.
-5. A 404 handler; `seo_articles.js` is mounted last so top-level landing slugs do not shadow service routes.
+1. Static assets and the public pages are served first (landing, tariffs, news, SEO catalog pages).
+2. Language is resolved by `i18n.js`; English strings come from `i18n_en.json`.
+3. Account routes (`lk.js`, `pay.js`, `invoices.js`) use signed session cookies. The session secret is generated on first start and stored under `data/`.
+4. Admin routes are limited to e-mail addresses listed in `ADMIN_EMAILS`.
+5. JSON APIs of the service-station modules live under `/sto/api/<module>/...`.
 
-## Main modules
+## Service-station modules (`sto/`)
 
-- **Account and billing**: `lk.js` (dashboard, onboarding, billing), `pay.js` + `yookassa.js` (online payments), `payg.js`/`payg_cfg.js` (prepaid balance charged per consultant dialog), `invoices.js` (PDF invoices with payment QR), `trials.js` (trial periods), `billing_ctl.js` (plan switching and reminders), `requisites.js` (legal entity details from environment variables).
-- **AI consultant**: `selfwidget.js` (self-service connection), `widget_builder.js` (widget appearance), `livetab.js` (dialogs), `antibot_card.js`, `human_contact.js`, integrations `abcp.js`, `abcp_autoconnect.js`, `b24bridge.js`.
-- **Price tools**: `procenka.js` (bulk price check), `prices.js` (price monitoring), `cenoskop_api.js` (browser extension history intake).
-- **Growth and content**: `partners*.js` (referral program), `ads.js`, `metrics.js`, `news.js`, `seo*.js` (an LLM-assisted pipeline that builds part pages, with uniqueness and watermark checks), `mail.js` (branded service e-mails with unsubscribe links).
-- **Localization**: `i18n.js` translates server-rendered HTML through a dictionary (`i18n_en.json`) and caches the translated pages.
-- **Notifications**: owner notifications go to Telegram (`tgNotify`, de-duplicated and debounced); e-mail goes through an SMTP relay service (`MAIL_RELAY_URL`).
+`sto/loader.js` is the only place that knows the module list and their load order (`core`, `crm`, `parts`, `acc`, `wo`, `cat`, `book`, `bot`, `assist`, `team`, `cams`, `landing`, `beta`). Its job is isolation:
 
-## ALPARTA for service stations (`sto/`)
+- every module is loaded inside its own try/catch, so a broken module is recorded in the status table instead of taking the application down;
+- a module can be disabled with `sto/disabled.json` (`{"crm": true}`) or `STO_DISABLE=crm,bot`;
+- `sto/core` builds the shared context (`ctx`): the database handle, tenant and admin middleware, and a notification helper.
 
-`sto/loader.js` loads sub-modules, each with the contract `{ name, mount(app, ctx), api }`, so modules call each other through `ctx.api` rather than by direct imports:
+A module exports `{ name, mount(app, ctx), api }`. `mount` registers routes and creates its tables; `api` is the set of functions other modules may call (for example the bot calls `crm.api.createBooking`). Rules that keep modules independent:
 
-`core` (tenants, staff, login) - `crm` (posts, services, bookings) - `book` (online booking, reminders) - `wo` (work orders, standard hours, payroll; see `WORKORDERS-API.md`) - `parts` (warehouse, suppliers, orders) - `cat` (goods and works catalogs) - `acc` (simple accounting) - `cams` (camera streams) - `bot` (Telegram management bot) - `assist` (AI assistant and lead list) - `team` (mechanic app) - `landing` and `beta` (marketing pages).
+- tables are prefixed with the module name (`sto_crm_*`, `sto_parts_*`, ...);
+- every row carries a `tenant_id`, and queries always filter by the tenant from the session;
+- schema changes are `CREATE TABLE IF NOT EXISTS` statements run from `mount`.
 
-Every table is namespaced `sto_<module>_*` and carries a `tenant_id`. With an empty database the loader seeds demo data for a fictional shop.
+Cross-module links are wired in the loader through small hooks: receiving a supplier order in `parts` posts a receipt and a supplier debt in `acc`, and a completed work order writes parts off the stock.
 
-## Closed modules
+## Data
 
-Modules that depend on private data sources or infrastructure are replaced by stubs in `closed/` (see `closed/README.md`). A stub keeps the same function signature and registers no routes, so the rest of the application is unaffected.
+SQLite files live in `data/` and are never committed. There is no external database requirement; heavier read-only catalogs are reached through HTTP APIs configured in the environment.
 
-## Data and secrets
+## Integrations
 
-SQLite files, uploaded files and the session secret live in `data/` (git-ignored). External services (mail relay, YooKassa, Telegram, LLM providers, the parts data API) are configured only through environment variables; with empty values the matching feature is disabled and the server logs a notice.
+| Integration | Where | Notes |
+| --- | --- | --- |
+| YooKassa | `yookassa.js`, `pay.js` | payments and webhooks |
+| ABCP shops | `abcp*.js` | per-shop connection checked on widget install |
+| Bitrix24 | `b24bridge.js` | Open Channels bridge |
+| Telegram | `sto/bot`, notifications | management bot and owner notices |
+| LLM providers | assistant and consultant modules | provider chain set by `LLM_CHAIN`, with fallback between providers |
+
+## Closed-source stand-ins
+
+`closed/` contains placeholders for modules that are not published. They keep the application bootable without those modules; see `closed/README.md`.
