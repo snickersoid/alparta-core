@@ -5,6 +5,8 @@
 //  2) LOCK (sto_core_protect): the owner's PIN closes money sections even for a logged-in owner; without the mark -> 423.
 // Rollback: remove require('./protect') in core/index.js (+ restart the process); perms/tpl columns and sto_core_protect*, sto_core_unlock tables are harmless.
 const crypto = require('crypto');
+// Allowed auto-lock lifetimes in minutes; the extended choices can be turned off with STO_PIN_TTL_EXT=0 (default lifetime stays 15).
+const TTL_CHOICES = process.env.STO_PIN_TTL_EXT === '0' ? [5, 15, 30, 60] : [5, 15, 30, 60, 120, 240, 480];
 const express = require('express');
 
 const PERMS = [
@@ -236,7 +238,7 @@ function mount(app, ctx, L) {
   function protectPage(req, flash) {
     const t = req.sto.tenant, c = L.cfgOf(t.id), on = !!(c && c.enabled && c.pin_hash), l = L.info(req);
     let secs = new Set(LOCKABLE); if (on) { try { secs = new Set(JSON.parse(c.sections || '[]')); } catch { } }
-    const ttlSel = v => `<select name=ttl style="max-width:260px">${[5, 15, 30, 60].map(m => `<option value=${m} ${+v === m ? 'selected' : ''}>${m} минут без действий</option>`).join('')}</select>`;
+    const ttlSel = v => `<select name=ttl style="max-width:260px">${(TTL_CHOICES.includes(+v) || !+v ? TTL_CHOICES : TTL_CHOICES.concat([+v]).sort((a, b) => a - b)).map(m => `<option value=${m} ${+v === m ? 'selected' : ''}>${m >= 120 ? m / 60 + ' \u0447' : m + ' \u043c\u0438\u043d\u0443\u0442'} \u0431\u0435\u0437 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439</option>`).join('')}</select>`;
     const log = db.prepare('SELECT * FROM sto_core_protect_log WHERE tenant_id=? ORDER BY id DESC LIMIT 12').all(t.id);
     const KIND = { unlock: 'Открыт замок', lock: 'Замок закрыт', fail: 'Неверный ПИН', set: 'ПИН задан', change: 'ПИН изменён', off: 'Защита отключена', reset: 'ПИН сброшен', save: 'Настройки сохранены' };
     const demoNote = t.is_demo ? `<div class=note style="margin-bottom:14px">${icon('info', 'sm')} Демо-кабинет: защита включена с ПИН-кодом <b>1234</b>, чтобы показать, как это работает.</div>` : '';
@@ -250,7 +252,7 @@ function mount(app, ctx, L) {
     return shell(req, { title: 'Защищённые разделы', active: 'admin', body: `<div class=pagehead><div><h1>Защищённые разделы</h1><p class=muted>ПИН-код для общего компьютера: бухгалтерия, статьи, зарплата, закупка и деньги на главной открываются только после ввода ПИН.</p></div></div>${demoNote}${flash || ''}${on ? manage : setup}${reset}${lg}` });
   }
   const secsFrom = b => LOCKABLE.filter(id => b['sec_' + id]);
-  const ttlFrom = b => [5, 15, 30, 60].includes(+b.ttl) ? +b.ttl : 15;
+  const ttlFrom = b => TTL_CHOICES.includes(+b.ttl) ? +b.ttl : 15;
   app.get('/sto/app/protect', requireOwner, (req, res) => html(res, protectPage(req)));
   app.post('/sto/app/protect', requireOwner, (req, res) => {
     const s = req.sto, tid = s.tenantId, b = req.body || {}, c = L.cfgOf(tid), on = !!(c && c.enabled && c.pin_hash), who = s.name;
