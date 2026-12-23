@@ -92,4 +92,65 @@ function planSync(db, core, tid) {
   return plan;
 }
 
-module.exports = { readStaff, listTenantIds, normalizeStaff, ROLE_POSTS, mapRole, planSync };
+const COLS = new Set(["user_id", "active", "speciality", "phone", "name"]);
+
+function applyPlan(db, tid, plan) {
+  const upd = (id, set) => {
+    const keys = Object.keys(set).filter(k => COLS.has(k));
+    if (!keys.length) return;
+    db.prepare("UPDATE sto_crm_masters SET " + keys.map(k => k + "=?").join(",") + " WHERE id=? AND tenant_id=?").run(...keys.map(k => set[k]), id, +tid);
+  };
+  const ins = db.prepare("INSERT INTO sto_crm_masters(tenant_id,name,phone,speciality,user_id) VALUES(?,?,?,?,?)");
+  db.transaction(() => {
+    for (const a of plan) {
+      if (a.op === "insert") ins.run(+tid, a.set.name, a.set.phone || "", a.set.speciality || "", a.set.user_id);
+      else upd(a.masterId, a.set);
+    }
+  })();
+  return plan.length;
+}
+
+// Idempotent: a second run on unchanged data produces an empty plan. With opts.dry nothing is written.
+function syncTenant(db, core, tid, opts) {
+  if (!hasTable(db, "sto_crm_masters")) return { tenantId: +tid, plan: [], applied: 0 };
+  const plan = planSync(db, core, tid);
+  const applied = opts && opts.dry ? 0 : applyPlan(db, tid, plan);
+  return { tenantId: +tid, plan, applied };
+}
+
+function syncAll(db, core, opts) {
+  return listTenantIds(db).map(t => syncTenant(db, core, t, opts));
+}
+
+// Cheap change detector for one tenant: hash of the fields that matter for the sync.
+function fingerprint(db, core, tid) {
+  const s = readStaff(db, core, tid).map(x => [x.id, x.name, x.role, x.phone, x.active].join("|")).join(";");
+  return require("crypto").createHash("sha1").update(s).digest("hex");
+}
+
+// Polls staff and syncs only tenants whose staff changed. Off unless started explicitly (see crm/index.js).
+function startBackground(db, getCore, opts) {
+  const every = Math.max(5000, +(opts && opts.intervalMs) || 60000);
+  const log = (opts && opts.log) || (() => {});
+  const seen = new Map();
+  function tick() {
+    const out = [];
+    try {
+      const core = getCore();
+      for (const t of listTenantIds(db)) {
+        const fp = fingerprint(db, core, t);
+        if (seen.get(t) === fp) continue;
+        const r = syncTenant(db, core, t);
+        seen.set(t, fp);
+        if (r.applied) log("staff sync tenant " + t + ": " + r.applied + " change(s)");
+        out.push(r);
+      }
+    } catch (e) { log("staff sync failed: " + e.message); }
+    return out;
+  }
+  const first = setTimeout(tick, 15000); if (first.unref) first.unref();
+  const timer = setInterval(tick, every); if (timer.unref) timer.unref();
+  return { tick, stop() { clearTimeout(first); clearInterval(timer); } };
+}
+
+module.exports = { readStaff, listTenantIds, normalizeStaff, ROLE_POSTS, mapRole, planSync, applyPlan, syncTenant, syncAll, fingerprint, startBackground };

@@ -10,6 +10,7 @@ const staffSync = require('./staff-sync');
 
 let L = null;            // logic (set after mount)
 let DB = null;
+let BG = null;           // background staff sync handle (only when STO_STAFF_SYNC=1)
 let CORE = () => null;   // core api, resolved lazily (set in mount)
 
 function init(db) { if (!L || DB !== db) { DB = db; migrate(db); L = makeLogic(db); } return L; }
@@ -34,7 +35,9 @@ const api = {
   seedDemo: (t, o) => demo.seed(need(), DB, +t, o),
   // staff auto-sync (core.listStaff -> CRM masters)
   readStaff: t => { need(); return staffSync.readStaff(DB, CORE(), +t); },
-  planStaffSync: t => { need(); return staffSync.planSync(DB, CORE(), +t); }
+  planStaffSync: t => { need(); return staffSync.planSync(DB, CORE(), +t); },
+  syncStaff: (t, o) => { need(); return staffSync.syncTenant(DB, CORE(), +t, o); },
+  syncAllStaff: o => { need(); return staffSync.syncAll(DB, CORE(), o); }
 };
 
 const ASSETS = path.join(__dirname, 'public');
@@ -53,6 +56,8 @@ function mount(app, ctx) {
   const base = (ctx && ctx.base) || '/sto';
   const db = ctx.db; init(db);
   CORE = () => (ctx.api && ctx.api.core) || null;
+  // opt-in background sync of core staff into CRM masters; off by default
+  if (process.env.STO_STAFF_SYNC === '1' && !BG) BG = staffSync.startBackground(db, () => CORE(), { intervalMs: +process.env.STO_STAFF_SYNC_MS || 60000, log: m => console.log('[sto/crm]', m) });
   const requireSto = ctx.requireSto || ((q, s, n) => n());
   const requireAdmin = ctx.requireAdmin || ((q, s, n) => n());
   const J = express.json({ limit: '200kb' });
