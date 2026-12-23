@@ -33,7 +33,8 @@ const api = {
   markReminder: (t, id) => need().markReminder(+t, +id),
   seedDemo: (t, o) => demo.seed(need(), DB, +t, o),
   // staff auto-sync (core.listStaff -> CRM masters)
-  readStaff: t => { need(); return staffSync.readStaff(DB, CORE(), +t); }
+  readStaff: t => { need(); return staffSync.readStaff(DB, CORE(), +t); },
+  planStaffSync: t => { need(); return staffSync.planSync(DB, CORE(), +t); }
 };
 
 const ASSETS = path.join(__dirname, 'public');
