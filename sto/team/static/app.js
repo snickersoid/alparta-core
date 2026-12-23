@@ -27,10 +27,11 @@
     if (o.body instanceof FormData) opt.body = o.body; else if (o.body) { opt.body = JSON.stringify(o.body); opt.headers['content-type'] = 'application/json'; }
     const r = await fetch(A + path, opt); let j = {}; try { j = await r.json(); } catch (e) { }
     if (r.status === 401) { const err = new Error('login'); err.login = true; throw err; }
+    if (r.status === 423) { const err = new Error(j.error || 'locked'); err.locked = true; throw err; }
     if (!r.ok || j.ok === false) throw new Error(j.error || 'Ошибка ' + r.status);
     return j;
   }
-  const act = async (fn, okMsg) => { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { if (e.login) location.reload(); else toast(e.message); return null; } };
+  const act = async (fn, okMsg) => { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { if (e.login) location.reload(); else if (e.locked) pinScreen(); else toast(e.message); return null; } };
 
   // ---------- login ----------
   function loginScreen(msg) {
@@ -39,10 +40,22 @@
 <p class="muted small">Ссылку или код выдаёт руководитель в разделе «Команда». Ссылка одноразовая и действует 24 часа. Если открыли приложение из Telegram, а вход не получился, пришлите руководителю свой Telegram.</p></div>`;
     $('#go').onclick = () => { const c = $('#code').value.trim(); if (c) location.href = '/sto/m/join?c=' + encodeURIComponent(c); };
   }
+  // PIN screen shown when the server answers HTTP 423 (protected section locked) instead of leaving an empty page
+  function pinScreen() {
+    $app.innerHTML = `<div class=login><div class=lg-logo><img src=/mark.png width=40 height=40 alt=""><b>ALPARTA &middot; \u0421\u0422\u041e</b></div><h1>\u0420\u0430\u0437\u0434\u0435\u043b \u0437\u0430\u043a\u0440\u044b\u0442 \u041f\u0418\u041d-\u043a\u043e\u0434\u043e\u043c</h1><p class=muted>\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u041f\u0418\u041d-\u043a\u043e\u0434 \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0430, \u0447\u0442\u043e\u0431\u044b \u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c.</p><div class=card><label>\u041f\u0418\u041d-\u043a\u043e\u0434</label><input id=pin type=password autocomplete=off maxlength=64><div class=err id=pinerr hidden></div><div class=btnrow><button class="btn block lg" id=pingo>\u041e\u0442\u043a\u0440\u044b\u0442\u044c</button></div></div></div>`;
+    const go = async () => {
+      const b = $('#pingo'), er = $('#pinerr'); b.disabled = true; er.hidden = true;
+      try { const r = await fetch('/sto/api/core/unlock', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value }) }); const j = await r.json().catch(() => ({})); if (j.ok) return location.reload(); er.textContent = j.error || '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c'; }
+      catch (e) { er.textContent = '\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438, \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437'; }
+      er.hidden = false; b.disabled = false; $('#pin').value = ''; $('#pin').focus();
+    };
+    $('#pingo').onclick = go; $('#pin').addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); }); $('#pin').focus();
+  }
   async function boot() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sto/m/sw.js', { scope: '/sto/m/' }).catch(() => { });
     try { S.info = await api('/me'); }
     catch (e) {
+      if (e.locked) return pinScreen();
       if (e.login && TG) { try { await fetch(A + '/tg-auth', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ initData: TG.initData }) }).then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error); }); S.info = await api('/me'); } catch (e2) { return loginScreen(e2.message === 'login' ? '' : e2.message); } }
       else if (e.login) return loginScreen(); else return loginScreen(e.message);
     }
