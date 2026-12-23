@@ -51,11 +51,18 @@
     };
     $('#pingo').onclick = go; $('#pin').addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); }); $('#pin').focus();
   }
+  // No network: show a retry screen instead of the login form with a raw fetch error
+  function offlineScreen() {
+    $app.innerHTML = `<div class=login><h1>\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438 \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u043c</h1><p class=muted>\u041f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u043e\u0442\u043a\u0440\u043e\u0435\u0442\u0441\u044f, \u043a\u0430\u043a \u0442\u043e\u043b\u044c\u043a\u043e \u043f\u043e\u044f\u0432\u0438\u0442\u0441\u044f \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442.</p><div class=btnrow><button class="btn block lg" id=retry>\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c</button></div></div>`;
+    $('#retry').onclick = () => { $app.innerHTML = '<div class=boot>\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430\u2026</div>'; boot(); };
+    window.addEventListener('online', () => boot(), { once: true });
+  }
   async function boot() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sto/m/sw.js', { scope: '/sto/m/' }).catch(() => { });
     try { S.info = await api('/me'); }
     catch (e) {
       if (e.locked) return pinScreen();
+      if (e.name === 'TypeError') return offlineScreen();
       if (e.login && TG) { try { await fetch(A + '/tg-auth', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ initData: TG.initData }) }).then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error); }); S.info = await api('/me'); } catch (e2) { return loginScreen(e2.message === 'login' ? '' : e2.message); } }
       else if (e.login) return loginScreen(); else return loginScreen(e.message);
     }
