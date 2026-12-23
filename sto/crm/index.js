@@ -6,9 +6,11 @@ const fs = require('fs');
 const migrate = require('./schema');
 const makeLogic = require('./logic');
 const demo = require('./demo');
+const staffSync = require('./staff-sync');
 
 let L = null;            // logic (set after mount)
 let DB = null;
+let CORE = () => null;   // core api, resolved lazily (set in mount)
 
 function init(db) { if (!L || DB !== db) { DB = db; migrate(db); L = makeLogic(db); } return L; }
 
@@ -29,7 +31,9 @@ const api = {
   settings: t => need().settings(+t),
   listMasters: t => need().listMasters(+t),
   markReminder: (t, id) => need().markReminder(+t, +id),
-  seedDemo: (t, o) => demo.seed(need(), DB, +t, o)
+  seedDemo: (t, o) => demo.seed(need(), DB, +t, o),
+  // staff auto-sync (core.listStaff -> CRM masters)
+  readStaff: t => { need(); return staffSync.readStaff(DB, CORE(), +t); }
 };
 
 const ASSETS = path.join(__dirname, 'public');
@@ -47,6 +51,7 @@ function mount(app, ctx) {
   const express = require('express');
   const base = (ctx && ctx.base) || '/sto';
   const db = ctx.db; init(db);
+  CORE = () => (ctx.api && ctx.api.core) || null;
   const requireSto = ctx.requireSto || ((q, s, n) => n());
   const requireAdmin = ctx.requireAdmin || ((q, s, n) => n());
   const J = express.json({ limit: '200kb' });
