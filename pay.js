@@ -14,6 +14,7 @@ const fs = require('fs'), crypto = require('crypto');
 const Database = require('better-sqlite3');
 const YK = require('./pay_provider').get();   // gateway adapter, see pay_provider.js
 const WH = require('./pay_webhook');
+const PST = require('./pay_status');
 
 const SHOPS = process.env.WIDGET_SHOPS_FILE || './data/widget_shops.json';
 const KB_DB = process.env.DATA_CABINET_DB || './data/cabinet.db';
@@ -264,7 +265,8 @@ module.exports = function pay(deps) {
 
   // ---------- cabinet ----------
   const ST = { new: ['Создаётся', 'gray'], pending: ['Ждём оплату', 'o'], waiting_for_capture: ['Подтверждается', 'o'], succeeded: ['Оплачен', 'g'], canceled: ['Не прошёл', 'r'], refunded: ['Возврат', 'r'], error: ['Ошибка', 'r'] };
-  const badge = s => `<span class="badge ${(ST[s] || ['', 'gray'])[1]}">${(ST[s] || [s])[0]}</span>`;
+  const UST = { created: ST.new, pending: ST.pending, paid: ST.succeeded, canceled: ST.canceled, refunded: ST.refunded, failed: ST.error };   // unified status -> label and color
+  const badge = (s, kind) => { const e = ST[s] || UST[PST.unify(s, kind)] || [s, 'gray']; return `<span class="badge ${e[1]}">${e[0]}</span>`; };
   const CSS = `<style>.pay-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}.pay-per{display:flex;gap:8px;flex-wrap:wrap}.pay-per label{display:flex;gap:8px;align-items:center;border:1px solid #d6e0ef;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;margin:0}
   .pay-per input{width:auto;margin:0}.pay-sum{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#f2f7ff;border:1px solid #cfe0fb;border-radius:12px;padding:12px 16px;margin-top:12px}
   .pay-sum b{font-size:22px;color:#0a1a3f}.pay-sum s{color:#8a94a6;margin-right:8px}.pay-m{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.pay-m span{font-size:12.5px;font-weight:700;border:1px solid #d6e0ef;border-radius:999px;padding:4px 10px;color:#24324d;background:#fff}
@@ -312,7 +314,7 @@ module.exports = function pay(deps) {
       const row = db.prepare('SELECT * FROM payments WHERE uid=?').get(String(req.query.id || ''));
       const u = req.user;
       if (!row || (row.user_id !== u.id && !isAdmin(req.realAdmin || u))) return res.redirect('/lk/billing');
-      if (row.yk_id && !['succeeded', 'canceled', 'refunded'].includes(row.status)) { try { await syncPayment(row.yk_id); } catch (e) { console.error('[yk return]', e.message); } }
+      if (row.yk_id && !PST.isFinal(row.status)) { try { await syncPayment(row.yk_id); } catch (e) { console.error('[yk return]', e.message); } }
       const r = db.prepare('SELECT * FROM payments WHERE id=?').get(row.id);
       if (r.status === 'succeeded' || r.status === 'refunded') return res.send(page(u, 'Оплата прошла', `<div style=font-size:52px>✅</div><h2>Оплата прошла</h2><p><b>${esc(rub(r.amount))}</b> — ${esc(r.description.replace(/^ALPARTA: /, ''))}${r.method_title ? ' · ' + esc(r.method_title) : ''}</p>
         ${r.test ? '<p class=muted>Тестовый платёж: тариф не меняется, деньги вернём.</p>' : r.product === 'payg' ? '<p>Баланс пополнен: консультант заработает в течение минуты, если был на паузе.</p>' : r.period_end ? `<p>Тариф включён и действует до <b>${d10(r.period_end)}</b>.</p>` : '<p class=muted>Включаем тариф, это займёт до минуты.</p>'}
