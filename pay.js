@@ -15,6 +15,7 @@ const Database = require('better-sqlite3');
 const YK = require('./pay_provider').get();   // gateway adapter, see pay_provider.js
 const WH = require('./pay_webhook');
 const PST = require('./pay_status');
+const GUARD = require('./pay_guard');
 
 const SHOPS = process.env.WIDGET_SHOPS_FILE || './data/widget_shops.json';
 const KB_DB = process.env.DATA_CABINET_DB || './data/cabinet.db';
@@ -54,6 +55,8 @@ module.exports = function pay(deps) {
   const enabled = () => process.env.PAY_ENABLED === '1';
   const enabledFor = u => !!u && (enabled() || isAdmin(u));
   const logEv = (event, id, ip, ok, note) => { try { db.prepare('INSERT INTO yk_events (event, obj_id, ip, ok, note) VALUES (?,?,?,?,?)').run(event || null, id || null, ip || null, ok ? 1 : 0, note ? String(note).slice(0, 300) : null); } catch {} };
+  // One ledger row per gateway payment when PAY_CREDIT_GUARD=1 (retry safety, see pay_guard.js); otherwise a plain recordPayment call.
+  const recordOnce = (row, args) => GUARD.recordOnce({ db, partners: PARTNERS, row, args, by: 'yookassa', enabled: process.env.PAY_CREDIT_GUARD === '1' });
   const userOf = id => db.prepare('SELECT * FROM users WHERE id=?').get(id);
   const who = u => u ? (u.company || u.email) : 'клиент';
 
@@ -161,20 +164,20 @@ module.exports = function pay(deps) {
   async function activate(row) {
     const u = userOf(row.user_id); if (!u) throw new Error('нет пользователя ' + row.user_id);
     if (row.test) {   // test: only record the payment, no tariff
-      const rec = PARTNERS.recordPayment({ user_id: u.id, amount: row.amount, product: 'test', tariff: '', kind: 'service', days: 0, note: 'ЮKassa ' + row.yk_id + ' (тест)' }, 'yookassa');
+      const rec = recordOnce(row, { user_id: u.id, amount: row.amount, product: 'test', tariff: '', kind: 'service', days: 0, note: 'ЮKassa ' + row.yk_id + ' (тест)' });
       db.prepare('UPDATE payments SET client_payment_id=? WHERE id=?').run(rec && rec.id || null, row.id);
       await tgNotify(`💳 оплата ${rub(row.amount)}: ${who(u)}, тестовый платёж (${row.method_title || row.method || 'ЮKassa'})`);
       return;
     }
     if (row.product === 'payg') {   // PAYG: balance top-up (balance, consultant window, e-mail - in payg.js)
       const A = hooks.payg.creditFromPayment(row, u);
-      const rec = A.dup ? null : PARTNERS.recordPayment({ user_id: u.id, amount: row.amount, product: 'consultant', tariff: 'payg', kind: 'service', days: 0, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id + ' (пополнение баланса)' }, 'yookassa');
+      const rec = A.dup ? null : recordOnce(row, { user_id: u.id, amount: row.amount, product: 'consultant', tariff: 'payg', kind: 'service', days: 0, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id + ' (пополнение баланса)' });
       db.prepare('UPDATE payments SET client_payment_id=? WHERE id=?').run(rec && rec.id || null, row.id);
       return;
     }
     if (row.product === 'catalog') {   // ALPARTA Catalog: license in the catalog service, key for the client
       const A = await CL.activatePaid(row, u), tn = tname('catalog', row.plan);
-      const rec = PARTNERS.recordPayment({ user_id: u.id, amount: row.amount, product: 'catalog', tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id }, 'yookassa');
+      const rec = recordOnce(row, { user_id: u.id, amount: row.amount, product: 'catalog', tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id });
       db.prepare('UPDATE payments SET period_start=?, period_end=?, client_payment_id=? WHERE id=?').run(new Date().toISOString(), new Date(A.end).toISOString(), rec && rec.id || null, row.id);
       try { await mail.notify(u, 'paymentOk', { amount: row.amount, what: `ALPARTA Каталог, тариф «${tn}»`, until: d10(new Date(A.end).toISOString()), method: row.method_title || '' }); } catch (e) { console.error('[yk mail]', e.message); }
       await tgNotify(`💳 оплата ${rub(row.amount)}: ${who(u)}, ALPARTA Каталог «${tn}», ${row.period === 'year' ? 'год' : 'месяц'} (${A.kind}); ключ ${A.row.license_key} отправлен${rec && rec.commission ? '; партнёру ' + rub(rec.commission) : ''}`);
@@ -187,7 +190,7 @@ module.exports = function pay(deps) {
     const note = `Оплачено онлайн (ЮKassa): ${rub(row.amount)}, тариф «${tn}» до ${d10(pe)}. Спасибо!`;
     const reqId = db.prepare("INSERT INTO requests (user_id, product, tariff, kind, comment, status, admin_note, widget_key, paid_at, updated_at) VALUES (?,?,?,'connect',?,'done',?,?,datetime('now'),datetime('now'))")
       .run(u.id, row.product, row.plan, `Онлайн-оплата №${row.id}: ${row.description}${row.discount_note ? ', скидка ' + row.discount_pct + '% ' + row.discount_note : ''}`, note, key || null).lastInsertRowid;
-    const rec = PARTNERS.recordPayment({ user_id: u.id, request_id: reqId, amount: row.amount, product: row.product, tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(startT), note: 'ЮKassa ' + row.yk_id }, 'yookassa');
+    const rec = recordOnce(row, { user_id: u.id, request_id: reqId, amount: row.amount, product: row.product, tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(startT), note: 'ЮKassa ' + row.yk_id });
     let extra = '';
     if (row.product === 'data' && LIM[row.plan]) {
       db.prepare('UPDATE users SET pos_limit=?, pos_used=0, limit_warned=0, data_until=? WHERE id=?').run(LIM[row.plan], pe, u.id);
