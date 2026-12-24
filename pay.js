@@ -13,6 +13,7 @@
 const fs = require('fs'), crypto = require('crypto');
 const Database = require('better-sqlite3');
 const YK = require('./pay_provider').get();   // gateway adapter, see pay_provider.js
+const WH = require('./pay_webhook');
 
 const SHOPS = process.env.WIDGET_SHOPS_FILE || './data/widget_shops.json';
 const KB_DB = process.env.DATA_CABINET_DB || './data/cabinet.db';
@@ -327,8 +328,9 @@ module.exports = function pay(deps) {
     const isLocal = req => /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '') && !req.headers['x-real-ip'];   // the reverse proxy always sets X-Real-IP
     app.post('/api/yookassa/webhook', express.json({ limit: '64kb', type: () => true }), async (req, res) => {
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || ''), b = req.body || {}, ev = String(b.event || '').slice(0, 40), id = String(b.object && b.object.id || '').slice(0, 64);
-      if (!isLocal(req) && process.env.YK_IP_CHECK !== '0' && !YK.ipAllowed(ip)) { logEv(ev, id, ip, 0, 'IP не из списка ЮKassa'); return res.status(403).json({ ok: false }); }
-      if (!/^[\w-]{8,64}$/.test(id) || !/^(payment|refund)\./.test(ev)) { logEv(ev, id, ip, 0, 'плохое уведомление'); return res.status(400).json({ ok: false }); }
+      const chk = WH.check({ body: b, ip, local: isLocal(req), ipCheck: process.env.YK_IP_CHECK !== '0', ipAllowed: YK.ipAllowed });
+      if (!chk.ok) { logEv(ev, id, ip, 0, chk.note); return res.status(chk.status).json({ ok: false }); }
+      if (WH.isReplay(db, ev, id)) { logEv(ev, id, ip, 1, 'replay skipped'); return res.json({ ok: true, replay: true }); }
       try {
         const r = ev.startsWith('refund.') ? await syncRefund(id) : await syncPayment(id);
         logEv(ev, id, ip, 1, r.unknown ? 'не наш платёж' : r.status || ''); res.json({ ok: true });
