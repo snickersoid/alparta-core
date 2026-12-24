@@ -12,7 +12,7 @@
 // Rollback: tables payments, payment_refunds, yk_events can be kept.
 const fs = require('fs'), crypto = require('crypto');
 const Database = require('better-sqlite3');
-const YK = require('./yookassa');
+const YK = require('./pay_provider').get();   // gateway adapter, see pay_provider.js
 
 const SHOPS = process.env.WIDGET_SHOPS_FILE || './data/widget_shops.json';
 const KB_DB = process.env.DATA_CABINET_DB || './data/cabinet.db';
