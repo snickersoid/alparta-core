@@ -27,6 +27,33 @@ Shared helpers (HTML `layout`, `esc`, `requireUser`, `requireAdmin`, `tgNotify`,
 - **Localization**: `i18n.js` translates server-rendered HTML through a dictionary (`i18n_en.json`) and caches the translated pages.
 - **Notifications**: owner notifications go to Telegram (`tgNotify`, de-duplicated and debounced); e-mail goes through an SMTP relay service (`MAIL_RELAY_URL`).
 
+## Billing flow
+
+All paid products (consultant, data service, catalog, prepaid balance) share one online payment path. `pay.js` owns the order table, `pay_provider.js` hides the gateway, and the small `pay_*` modules hold the rules that are unit-tested in `tests/billing.test.js`.
+
+```
+client (/lk/billing)
+  | POST /lk/pay/create        quote + discounts, row in payments (status new)
+  v
+pay.js start() --> provider.createPayment()   idempotence key = order uid, fiscal receipt attached
+  | redirect to the gateway page, client pays
+  v
+gateway --> POST /api/yookassa/webhook        pay_webhook.check(): source IP, event shape, optional replay filter
+  |                                           the body is not trusted, only the object id is used
+  v
+syncPayment(id) --> provider.getPayment()     fresh object from the gateway
+  v
+applyPayment()  status -> pay_status.unify()  created / pending / paid / canceled / refunded / failed
+  | paid: amount and owner checked, applied_at claimed once (UPDATE ... WHERE applied_at IS NULL)
+  v
+activate()  --> pay_guard.recordOnce()        one ledger row per gateway payment (PAY_CREDIT_GUARD=1)
+  |             tariff switched on, mail and admin notification sent
+  v
+/lk/billing history  ->  /lk/pay/receipt      receipt page built from the stored receipt (pay_receipt.js)
+```
+
+Safety net: the return page and a periodic reconciliation call the same `syncPayment`, so a lost webhook only delays activation. Environment flags: `PAY_PROVIDER`, `YK_IP_CHECK`, `YK_WEBHOOK_DEDUP`, `YK_WEBHOOK_DEDUP_SEC`, `PAY_CREDIT_GUARD`, `PAY_RECEIPT_LINK`.
+
 ## ALPARTA for service stations (`sto/`)
 
 `sto/loader.js` loads sub-modules, each with the contract `{ name, mount(app, ctx), api }`, so modules call each other through `ctx.api` rather than by direct imports:
