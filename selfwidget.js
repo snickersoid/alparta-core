@@ -32,7 +32,7 @@ let FRANCH = null;   // MULTIFRANCH: offices of the franchise network (franchise
 const franch = () => FRANCH || (FRANCH = require('./franchise_card')({ readJson, writeJson, SHOPS, SECRETS, abcpCheck }));
 const P30 = require('./promised30');   // 'promised a month' in outreach -> 30 days
 const dayWord = n => (n % 10 === 1 && n % 100 !== 11) ? 'день' : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? 'дня' : 'дней';   // TRIAL3: '3 days', '30 days'
-const TRIAL_DAYS = 3;   // 3 days free with full functionality; with a partner promo code - users.promo_trial_days (default 30)
+const TRIAL_DAYS = require('./trial_config').daysFor('consultant');   // length comes from trial_config.js; a partner promo (users.promo_trial_days) may only lengthen it
 
 const readJson = (f, def) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } };
 function writeJson(f, data, mode) {   // via a temporary file: the consultant re-reads the file every 30 seconds

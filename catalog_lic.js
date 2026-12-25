@@ -4,6 +4,7 @@
 // Rules: paying for the same plan extends the term from the current end; changing plan: new term from today + the remainder of the old one, recalculated by price; a trial key becomes a paid one after payment (same key).
 const fs = require('fs');
 const DAY = 864e5;
+const TRIAL = require('./trial_config');
 const API = process.env.CATALOG_API_URL || '', APP = process.env.CATALOG_APP_URL || 'https://catalog.alparta.ru';
 const CAT = {
   start: { id: 'start', name: 'Старт', price: 1490, year: 14900, seats: 1, sub: 'Один специалист', feats: ['1 рабочее место: браузер и Windows', 'Поиск по номеру, кроссы, дерево узлов', 'VIN: 100 в месяц', 'Офлайн-пакеты: 3 марки'], lim: { rpm: 120, vin_per_day: 20, search_per_day: 3000, offline_packs: 3 } },
@@ -82,7 +83,8 @@ module.exports = function init(deps) {
     if (!u.email_verified) return { error: 'Подтвердите почту (письмо со ссылкой отправлено при регистрации), затем возьмите пробный период.' };
     ip = String(ip || '').slice(0, 64);
     if (ip && db.prepare("SELECT count(*) n FROM catalog_trial_log WHERE ip=? AND at > datetime('now','-1 day')").get(ip).n >= 3) return { error: 'С этого адреса сегодня уже выдано несколько пробных ключей. Напишите нам: info@alparta.ru.' };
-    const exp = new Date(Date.now() + 7 * DAY).toISOString();
+    const tdays = TRIAL.daysFor('catalog');
+    const exp = new Date(Date.now() + tdays * DAY).toISOString();
     const j = await api('POST', '/admin/licenses', { owner: u.company || u.email, contact: u.email, plan: 'trial', seats: 1, expires_at: exp, grace_days: 0, limits: TRIAL_LIM, ref: 'trial-u' + u.id, notes: 'пробный 7 дней, кабинет ALPARTA' });
     const L = j.license;
     const row = upsert(u.id, { key: L.key, plan: 'trial', seats: 1, expires_at: new Date(L.expires_at).toISOString(), license_id: L.id, trial: true });
