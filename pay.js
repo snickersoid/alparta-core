@@ -16,6 +16,7 @@ const YK = require('./pay_provider').get();   // gateway adapter, see pay_provid
 const WH = require('./pay_webhook');
 const PST = require('./pay_status');
 const GUARD = require('./pay_guard');
+const RCP = require('./pay_receipt');
 
 const SHOPS = process.env.WIDGET_SHOPS_FILE || './data/widget_shops.json';
 const KB_DB = process.env.DATA_CABINET_DB || './data/cabinet.db';
@@ -288,7 +289,7 @@ module.exports = function pay(deps) {
     const optHtml = PRODUCTS_PAY.map(p => `<optgroup label="${esc(PLANS[p].title)}">${opts.filter(o => o[0] === p).map(o => `<option value="${o[1]}"${o[1] === sel ? ' selected' : ''}>${esc(o[2])}</option>`).join('')}</optgroup>`).join('');
     const err = q.pay_err ? `<p class=err>${esc(String(q.pay_err).slice(0, 300))}</p>` : '';
     const rows = db.prepare("SELECT * FROM payments WHERE user_id=? AND status<>'new' ORDER BY id DESC LIMIT 50").all(u.id);
-    const hist = rows.length ? `<div class=card id=payhist><h3>Онлайн-оплаты</h3><div class=tw><table><tr><th>№</th><th>Дата</th><th>За что</th><th>Сумма</th><th>Способ</th><th>Статус</th><th>Действует до</th></tr>${rows.map(r => `<tr><td>${r.id}</td><td>${d10(r.created_at)}</td><td>${esc(r.description.replace(/^ALPARTA: /, ''))}${r.discount_pct ? `<br><span class=muted style=font-size:12.5px>скидка ${r.discount_pct}% ${esc(r.discount_note || '')}</span>` : ''}</td><td style=white-space:nowrap><b>${esc(rub(r.amount))}</b>${r.refunded ? `<br><span class=muted style=font-size:12.5px>возврат ${esc(rub(r.refunded))}</span>` : ''}</td><td>${esc(r.method_title || '—')}</td><td>${badge(r.status)}${r.status === 'pending' && r.confirmation_url ? ` <a href="${esc(r.confirmation_url)}">оплатить</a>` : ''}</td><td>${r.period_end && r.status === 'succeeded' ? d10(r.period_end) : '—'}</td></tr>`).join('')}</table></div></div>` : '';
+    const hist = rows.length ? `<div class=card id=payhist><h3>Онлайн-оплаты</h3><div class=tw><table><tr><th>№</th><th>Дата</th><th>За что</th><th>Сумма</th><th>Способ</th><th>Статус</th><th>Действует до</th></tr>${rows.map(r => `<tr><td>${r.id}</td><td>${d10(r.created_at)}</td><td>${esc(r.description.replace(/^ALPARTA: /, ''))}${r.discount_pct ? `<br><span class=muted style=font-size:12.5px>скидка ${r.discount_pct}% ${esc(r.discount_note || '')}</span>` : ''}</td><td style=white-space:nowrap><b>${esc(rub(r.amount))}</b>${r.refunded ? `<br><span class=muted style=font-size:12.5px>возврат ${esc(rub(r.refunded))}</span>` : ''}</td><td>${esc(r.method_title || '—')}</td><td>${badge(r.status)}${r.status === 'pending' && r.confirmation_url ? ` <a href="${esc(r.confirmation_url)}">оплатить</a>` : ''}${process.env.PAY_RECEIPT_LINK !== '0' && RCP.canView(r, u, false) ? ` <a href="/lk/pay/receipt?id=${esc(r.uid)}">чек</a>` : ''}</td><td>${r.period_end && r.status === 'succeeded' ? d10(r.period_end) : '—'}</td></tr>`).join('')}</table></div></div>` : '';
     return CSS + `<div class=card id=pay><h3>Оплатить онлайн${enabled() ? '' : '<span class=pay-test>тест: видно только админам</span>'}</h3>
       <p class=muted>Картой, через СБП, SberPay или T-Pay. Тариф включится сразу после оплаты, кассовый чек придёт на ${esc(fakeMail(u.email) ? 'телефон' : u.email)}. Юрлицам и ИП удобнее по счёту — форма ниже.</p>${err}
       <form method=post action=/lk/pay/create><div class=pay-grid><div><label>Сервис и тариф</label><select name=what id=pay-what required onchange=payUpd()><option value="">— выберите —</option>${optHtml}</select></div>
@@ -330,6 +331,19 @@ module.exports = function pay(deps) {
     });
 
     // Gateway notifications. The body is not trusted: only event and object.id are taken, the object itself is re-fetched.
+    // Receipt page: built from the stored receipt, opened by the payer or an admin (PAY_RECEIPT_LINK=0 hides it).
+    app.get('/lk/pay/receipt', requireUser, (req, res) => {
+      const row = db.prepare('SELECT * FROM payments WHERE uid=?').get(String(req.query.id || ''));
+      const u = req.user;
+      if (process.env.PAY_RECEIPT_LINK === '0' || !RCP.canView(row, u, isAdmin(req.realAdmin || u))) return res.redirect('/lk/billing');
+      const v = RCP.view(row);
+      const lines = v.items.map(i => `<tr><td>${esc(i.name)}</td><td>${esc(rub(i.sum))}</td></tr>`).join('');
+      res.send(page(u, 'Кассовый чек', `<h2>Кассовый чек № ${v.number}</h2><p class=muted>${esc(d10(v.date))}${v.method ? ' · ' + esc(v.method) : ''}</p>
+        <div class=tw><table><tr><th>За что</th><th>Сумма</th></tr>${lines}</table></div>
+        <p><b>${esc(rub(v.total))}</b>${v.refunded ? `<br><span class=muted>возврат ${esc(rub(v.refunded))}</span>` : ''}</p>
+        <p class=muted>Кассовый чек придёт на почту от ЮKassa${v.customer ? ' (' + esc(v.customer) + ')' : ''}.</p><p><a class="btn grad" href=/lk/billing#payhist>В кабинет</a></p>`));
+    });
+
     const isLocal = req => /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '') && !req.headers['x-real-ip'];   // the reverse proxy always sets X-Real-IP
     app.post('/api/yookassa/webhook', express.json({ limit: '64kb', type: () => true }), async (req, res) => {
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || ''), b = req.body || {}, ev = String(b.event || '').slice(0, 40), id = String(b.object && b.object.id || '').slice(0, 64);
