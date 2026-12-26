@@ -148,7 +148,7 @@ module.exports = function init(deps) {
   async function remind() {
     const rows = db.prepare("SELECT * FROM catalog_license WHERE license_key IS NOT NULL AND expires_at IS NOT NULL").all();
     for (const r of rows) {
-      const left = new Date(r.expires_at).getTime() - Date.now(), lim = (r.plan === 'trial' ? 2 : 3) * DAY;
+      const left = new Date(r.expires_at).getTime() - Date.now(), lim = (r.plan === 'trial' ? TRIAL.soonLeadDays(r.expires_at) : 3) * DAY;
       if (left <= 0 || left > lim || r.remind_for === r.expires_at) continue;
       const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id); if (!u) continue;
       db.prepare('UPDATE catalog_license SET remind_for=? WHERE user_id=?').run(r.expires_at, r.user_id);

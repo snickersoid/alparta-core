@@ -21,6 +21,7 @@ const readJson = (f, def) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'
 function writeJson(f, data) { const tmp = f + '.tmp-' + process.pid; fs.writeFileSync(tmp, JSON.stringify(data, null, 1)); fs.renameSync(tmp, f); }
 const d10 = d => new Date(d).toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric' });
 
+const TRIAL = require('./trial_config');
 const P30 = require('./promised30');   // "a month promised" in outreach -> 30-day consultant trial
 module.exports = function trials({ db, LK, isAdmin, tgNotify, mail, layout, esc, requireAdmin, fmtDate, pname, BASE_URL }) {
   try { P30.start(db, { log: (...a) => console.log('[p30]', ...a), notify: tgNotify }); } catch (e) { console.error('[p30]', e.message); }
@@ -145,7 +146,7 @@ module.exports = function trials({ db, LK, isAdmin, tgNotify, mail, layout, esc,
       const soon = [], soon1 = [], ended = [], gone = [];
       for (const p of ['consultant', 'data']) {
         const x = S[p]; if (!x || !x.until) continue;
-        if (x.st === 'trial' && x.left > 0 && x.left <= 1) {   // 3-day trial, so there is one reminder - 1 day before the end (last 24 hours), then an e-mail on the end day; previously 3 days (soon) and 1 day (soon1) before
+        if (x.st === 'trial' && x.left > 0 && x.left <= TRIAL.soonLeadDays(x.until)) {   // reminder with 1 day left (last day), then the end notice
           const has = k => db.prepare("SELECT 1 FROM trial_notices WHERE user_id=? AND product=? AND kind=? AND until=?").get(u.id, p, k, String(x.until));
           if (!has('soon')) soon.push({ p, x, k: 'soon' });
           if (x.left <= 1 && !has('soon1')) soon1.push({ p, x, k: 'soon1' });
