@@ -46,7 +46,7 @@ module.exports = function trials({ db, LK, isAdmin, tgNotify, mail, layout, esc,
   // extend by days from today or from the current end (whichever is later) and switch back on
   function extend(u, product, days, by) {
     const S = LK.state(u), x = S[product], now = Date.now();
-    const base = Math.max(now, x && x.until ? new Date(x.until).getTime() : 0), until = new Date(base + days * DAY).toISOString();
+    const until = TRIAL.extendedUntil(x && x.until, days, now);
     if (product === 'consultant') {
       const key = x && x.key; if (!key) return { ok: false, error: 'У клиента нет окна консультанта' };
       if (PROTECTED_KEYS.test(key)) return { ok: false, error: 'Служебное окно, срок не ведётся' };

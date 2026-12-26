@@ -19,4 +19,15 @@ function daysFor(product, startedAt) {
 // How many days before the end the reminder is sent: 1 day for every trial (3-day trials: reminder on the last day, then the end notice).
 function soonLeadDays() { return 1; }
 
-module.exports = { DAY, DAYS, LEGACY, FROM, daysFor, soonLeadDays };
+// New end date after an extension: counted from today or from the current end, whichever is later (never shortens).
+function extendedUntil(until, days, now = Date.now()) {
+  const cur = until ? new Date(until).getTime() : 0;
+  return new Date(Math.max(now, Number.isFinite(cur) ? cur : 0) + days * DAY).toISOString();
+}
+
+// A trial is over once its end date is not in the future.
+function isExpired(until, now = Date.now()) {
+  return new Date(until).getTime() <= now;
+}
+
+module.exports = { DAY, DAYS, LEGACY, FROM, daysFor, soonLeadDays, extendedUntil, isExpired };
