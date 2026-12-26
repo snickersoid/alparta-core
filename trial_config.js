@@ -7,7 +7,7 @@ const DAYS = Math.max(1, Math.round(Number(process.env.TRIAL_DAYS) || 3));
 const LEGACY = { consultant: 3, data: 3, catalog: 7 };
 const FROM = Date.parse(process.env.TRIAL_UNIFIED_FROM || '2026-12-18T12:30:00Z');
 const ENABLED = process.env.TRIAL_UNIFIED !== '0';
-const UNIFIED = ['consultant'];   // products already switched to the unified length
+const UNIFIED = ['consultant', 'data', 'catalog'];   // products already switched to the unified length
 
 // Trial length in days for a product; startedAt (ms) is optional, absent means "starting now".
 function daysFor(product, startedAt) {

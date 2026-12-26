@@ -34,7 +34,7 @@ module.exports = function init(deps) {
     return j;
   }
   const get = uid => db.prepare('SELECT * FROM catalog_license WHERE user_id=?').get(uid) || null;
-  const planName = id => id === 'trial' ? 'Пробный (7 дней)' : (CAT[id] ? CAT[id].name : id || '');
+  const planName = id => id === 'trial' ? 'Пробный период' : (CAT[id] ? CAT[id].name : id || '');
   const status = row => {   // active | trial | grace | expired
     if (!row || !row.license_key) return 'none';
     const now = Date.now(), exp = new Date(row.expires_at).getTime();
@@ -85,12 +85,12 @@ module.exports = function init(deps) {
     if (ip && db.prepare("SELECT count(*) n FROM catalog_trial_log WHERE ip=? AND at > datetime('now','-1 day')").get(ip).n >= 3) return { error: 'С этого адреса сегодня уже выдано несколько пробных ключей. Напишите нам: info@alparta.ru.' };
     const tdays = TRIAL.daysFor('catalog');
     const exp = new Date(Date.now() + tdays * DAY).toISOString();
-    const j = await api('POST', '/admin/licenses', { owner: u.company || u.email, contact: u.email, plan: 'trial', seats: 1, expires_at: exp, grace_days: 0, limits: TRIAL_LIM, ref: 'trial-u' + u.id, notes: 'пробный 7 дней, кабинет ALPARTA' });
+    const j = await api('POST', '/admin/licenses', { owner: u.company || u.email, contact: u.email, plan: 'trial', seats: 1, expires_at: exp, grace_days: 0, limits: TRIAL_LIM, ref: 'trial-u' + u.id, notes: 'trial ' + tdays + ' days, ALPARTA cabinet' });
     const L = j.license;
     const row = upsert(u.id, { key: L.key, plan: 'trial', seats: 1, expires_at: new Date(L.expires_at).toISOString(), license_id: L.id, trial: true });
     db.prepare('INSERT INTO catalog_trial_log (user_id, ip) VALUES (?,?)').run(u.id, ip || null);
-    await deliver(u, row, 'Пробный период ALPARTA Каталог', 'Пробный доступ на 7 дней: одно рабочее место, браузер и Windows. Карта не нужна.');
-    await tgNotify(`🎁 Каталог: пробный ключ на 7 дней, ${u.company || u.email}`, { key: 'cat-trial-' + u.id });
+    await deliver(u, row, 'Пробный период ALPARTA Каталог', 'Пробный доступ на ' + tdays + ' дней: одно рабочее место, браузер и Windows. Карта не нужна.');
+    await tgNotify(`🎁 Каталог: пробный ключ на ${tdays} дней, ${u.company || u.email}`, { key: 'cat-trial-' + u.id });
     return { ok: true, row };
   }
 
