@@ -11,7 +11,8 @@ const FEEDS = process.env.SHOP_FEEDS_FILE || './data/shop_feeds.json';
 const KS = process.env.CONSULTANT_INTERNAL_URL || '';
 const SUPPORT_TG = process.env.SUPPORT_TG || '';
 const SUPPORT_URL = 'https://t.me/' + SUPPORT_TG;
-const DATA_DEMO_DAYS = 3, CONS_TRIAL_DAYS = 3, CONS_TRIAL_LEGACY_DAYS = 30, CONS_TRIAL_14_FROM = Date.parse('2026-10-21T21:00:00Z'), TRIAL3_FROM = Date.parse('2026-11-25T17:12:00Z'), PRE3_DAYS = 14;   // TRIAL3 25.11.2026: new users get a 3-day trial; trials started before 25.11 17:12 UTC keep the previous 14 days. Defaults: data demo and consultant trial lengths (legacy trials issued before 22.10 without trialUntil get 30 days)
+const TRIAL = require('./trial_config');
+const CONS_TRIAL_DAYS = TRIAL.daysFor('consultant'), CONS_TRIAL_LEGACY_DAYS = 30, CONS_TRIAL_14_FROM = Date.parse('2026-10-21T21:00:00Z'), TRIAL3_FROM = Date.parse('2026-11-25T17:12:00Z'), PRE3_DAYS = 14;   // trials started before TRIAL3_FROM keep their original 14 days
 const FREE_TARIFFS = ['free', 'trial'];
 // 21.10.2026: trial periods expire on schedule (trials.js). Own accounts and partners are exempt (listed in EXEMPT_EMAILS env),
 // plus ADMIN_EMAILS, unlimited accounts (pos_limit >= 1e9) and clients flagged in their card (users.trial_exempt).
@@ -28,7 +29,7 @@ const rub = v => Number(v).toLocaleString('ru-RU') + ' ₽';
 module.exports = function lk(deps) {
   const { db, layout, esc, PRODUCTS, PLANS, DISCOUNTS, isAdmin, requireUser, requireAdmin, createRequest, fmtDate, stBadge, pname, tname, getSW, WIDGET_SRC, BASE_URL } = deps;
   // 21.10.2026: trial via partner promo code (users.promo_trial_days, partners.js): data demo longer than the standard 3 days
-  const demoDays = (u, from) => { const std = from && from.getTime() < TRIAL3_FROM ? PRE3_DAYS : DATA_DEMO_DAYS; return deps.hooks && deps.hooks.trialDays ? deps.hooks.trialDays(u, std) : std; };
+  const demoDays = (u, from) => { const std = from && from.getTime() < TRIAL3_FROM ? PRE3_DAYS : TRIAL.daysFor('data', from && from.getTime()); return deps.hooks && deps.hooks.trialDays ? deps.hooks.trialDays(u, std) : std; };
 
   // ---------- database: client source, events, payment marks ----------
   for (const c of ['src TEXT', 'data_until TEXT', 'trial_exempt INTEGER']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + c); } catch {} }
@@ -91,7 +92,7 @@ module.exports = function lk(deps) {
       if (pg && pg.active) Object.assign(c, { st: 'active', tariff: 'payg', payg: pg });
       else if (paid) Object.assign(c, { st: 'active', tariff: paid.tariff });
       else if (key && kr.tariff === 'trial') { const m = /до (\d{2})\.(\d{2})\.(\d{4})/.exec(kr.admin_note || '');   // trial granted manually: take the end date from the request reply
-        const until = shop.trialUntil || (m ? new Date(`${m[3]}-${m[2]}-${m[1]}T20:59:59Z`).toISOString() : new Date(sqlDate(kr.updated_at).getTime() + (sqlDate(kr.updated_at).getTime() < CONS_TRIAL_14_FROM || (u.outreach30 && !/^14 /.test(u.outreach30)) ? CONS_TRIAL_LEGACY_DAYS : sqlDate(kr.updated_at).getTime() < TRIAL3_FROM ? PRE3_DAYS : CONS_TRIAL_DAYS) * 864e5).toISOString()); Object.assign(c, { st: 'trial', until, left: daysLeft(until), tariff: 'trial' }); }
+        const until = shop.trialUntil || (m ? new Date(`${m[3]}-${m[2]}-${m[1]}T20:59:59Z`).toISOString() : new Date(sqlDate(kr.updated_at).getTime() + (sqlDate(kr.updated_at).getTime() < CONS_TRIAL_14_FROM || (u.outreach30 && !/^14 /.test(u.outreach30)) ? CONS_TRIAL_LEGACY_DAYS : sqlDate(kr.updated_at).getTime() < TRIAL3_FROM ? PRE3_DAYS : TRIAL.daysFor('consultant', sqlDate(kr.updated_at).getTime())) * 864e5).toISOString()); Object.assign(c, { st: 'trial', until, left: daysLeft(until), tariff: 'trial' }); }
       else if (key) Object.assign(c, { st: 'active', tariff: kr.tariff });
       else if (r && (r.status === 'new' || r.status === 'work')) c.st = 'pending';
       else if (r && r.status === 'rejected') c.st = 'rejected';

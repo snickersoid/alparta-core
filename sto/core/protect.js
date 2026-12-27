@@ -5,6 +5,8 @@
 //  2) LOCK (sto_core_protect): the owner's PIN closes money sections even for a logged-in owner; without the mark -> 423.
 // Rollback: remove require('./protect') in core/index.js (+ restart the process); perms/tpl columns and sto_core_protect*, sto_core_unlock tables are harmless.
 const crypto = require('crypto');
+// Allowed auto-lock lifetimes in minutes; the extended choices can be turned off with STO_PIN_TTL_EXT=0 (default lifetime stays 15).
+const TTL_CHOICES = process.env.STO_PIN_TTL_EXT === '0' ? [5, 15, 30, 60] : [5, 15, 30, 60, 120, 240, 480];
 const express = require('express');
 
 const PERMS = [
@@ -135,7 +137,7 @@ CREATE TABLE IF NOT EXISTS sto_core_protect_log (id INTEGER PRIMARY KEY AUTOINCR
   const isLocked = (req, sec) => { const l = info(req); return l.on && !l.unlocked && l.sections.has(sec); };
   const can = (req, id) => !!(req.sto && req.sto.perms && req.sto.perms.has(id));
   const buyHidden = req => !can(req, 'buy') || isLocked(req, 'buy');
-  const state = req => { const l = info(req); return { on: l.on, unlocked: l.on ? l.unlocked : true, ttl: l.ttl, locked: l.on && !l.unlocked ? [...l.sections] : [], nobuy: buyHidden(req), demo: !!(req.sto && req.sto.tenant && req.sto.tenant.is_demo) }; };
+  const state = req => { const l = info(req); return { on: l.on, unlocked: l.on ? l.unlocked : true, ttl: l.ttl, warn: process.env.STO_PIN_WARN !== '0', locked: l.on && !l.unlocked ? [...l.sections] : [], nobuy: buyHidden(req), demo: !!(req.sto && req.sto.tenant && req.sto.tenant.is_demo) }; };
 
   // ---- PIN entry screen (inside the shell) and the "no access" refusal ----
   const pinForm = (t, hintDemo) => `<form data-pinform autocomplete=off><label for=pinf style="text-align:left">ПИН-код или пароль</label><input id=pinf name=pin type=password class=code autocomplete=off autocapitalize=off maxlength=64 placeholder="••••" autofocus required><div class=err data-pinerr hidden style="margin:10px 0 0"></div><p style="margin:14px 0 0"><button class="btn lg block">Открыть раздел</button></p>${hintDemo ? `<div class=note style="margin-top:14px;text-align:left">${icon('info', 'sm')} Демо-режим: ПИН-код <b>1234</b>. В рабочем кабинете владелец задаёт свой ПИН в «Защищённых разделах».</div>` : ''}</form>`;
@@ -191,6 +193,8 @@ if(L.on&&L.unlocked){var act=Date.now(),sent=0;['mousemove','keydown','click','s
 function touch(){sent=Date.now();post('/sto/api/core/lock/touch')}
 setTimeout(touch,1500);
 setInterval(function(){var n=Date.now();if(n-act>L.ttl*60000){post('/sto/api/core/lock').then(function(){location.reload()});return}if(act>sent&&!d.hidden)touch()},20000);
+function warnTick(){var left=L.ttl*60000-(Date.now()-act),w=d.getElementById('lockwarn');if(left>0&&left<=60000){if(!w){w=d.createElement('div');w.id='lockwarn';w.setAttribute('role','status');w.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:420px;margin:0 auto;background:#1c2433;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px';w.innerHTML='<span style="flex:1"></span><button type=button class="btn sm" data-lockkeep>\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c</button>';d.body.appendChild(w);w.querySelector('[data-lockkeep]').onclick=function(){act=Date.now();touch();w.remove()}}w.firstChild.textContent='\u0417\u0430\u0449\u0438\u0449\u0451\u043d\u043d\u044b\u0435 \u0440\u0430\u0437\u0434\u0435\u043b\u044b \u0437\u0430\u043a\u0440\u043e\u044e\u0442\u0441\u044f \u0447\u0435\u0440\u0435\u0437 '+Math.ceil(left/1000)+' \u0441'}else if(w)w.remove()}
+if(L.warn)setInterval(warnTick,1000);
 d.addEventListener('visibilitychange',function(){if(!d.hidden)touch()});
 window.addEventListener('pagehide',function(){try{navigator.sendBeacon('/sto/api/core/lock/soft',new Blob(['{}'],{type:'application/json'}))}catch(x){}})}
 })();</script>`;
@@ -234,7 +238,7 @@ function mount(app, ctx, L) {
   function protectPage(req, flash) {
     const t = req.sto.tenant, c = L.cfgOf(t.id), on = !!(c && c.enabled && c.pin_hash), l = L.info(req);
     let secs = new Set(LOCKABLE); if (on) { try { secs = new Set(JSON.parse(c.sections || '[]')); } catch { } }
-    const ttlSel = v => `<select name=ttl style="max-width:260px">${[5, 15, 30, 60].map(m => `<option value=${m} ${+v === m ? 'selected' : ''}>${m} минут без действий</option>`).join('')}</select>`;
+    const ttlSel = v => `<select name=ttl style="max-width:260px">${(TTL_CHOICES.includes(+v) || !+v ? TTL_CHOICES : TTL_CHOICES.concat([+v]).sort((a, b) => a - b)).map(m => `<option value=${m} ${+v === m ? 'selected' : ''}>${m >= 120 ? m / 60 + ' \u0447' : m + ' \u043c\u0438\u043d\u0443\u0442'} \u0431\u0435\u0437 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439</option>`).join('')}</select>`;
     const log = db.prepare('SELECT * FROM sto_core_protect_log WHERE tenant_id=? ORDER BY id DESC LIMIT 12').all(t.id);
     const KIND = { unlock: 'Открыт замок', lock: 'Замок закрыт', fail: 'Неверный ПИН', set: 'ПИН задан', change: 'ПИН изменён', off: 'Защита отключена', reset: 'ПИН сброшен', save: 'Настройки сохранены' };
     const demoNote = t.is_demo ? `<div class=note style="margin-bottom:14px">${icon('info', 'sm')} Демо-кабинет: защита включена с ПИН-кодом <b>1234</b>, чтобы показать, как это работает.</div>` : '';
@@ -248,7 +252,7 @@ function mount(app, ctx, L) {
     return shell(req, { title: 'Защищённые разделы', active: 'admin', body: `<div class=pagehead><div><h1>Защищённые разделы</h1><p class=muted>ПИН-код для общего компьютера: бухгалтерия, статьи, зарплата, закупка и деньги на главной открываются только после ввода ПИН.</p></div></div>${demoNote}${flash || ''}${on ? manage : setup}${reset}${lg}` });
   }
   const secsFrom = b => LOCKABLE.filter(id => b['sec_' + id]);
-  const ttlFrom = b => [5, 15, 30, 60].includes(+b.ttl) ? +b.ttl : 15;
+  const ttlFrom = b => TTL_CHOICES.includes(+b.ttl) ? +b.ttl : 15;
   app.get('/sto/app/protect', requireOwner, (req, res) => html(res, protectPage(req)));
   app.post('/sto/app/protect', requireOwner, (req, res) => {
     const s = req.sto, tid = s.tenantId, b = req.body || {}, c = L.cfgOf(tid), on = !!(c && c.enabled && c.pin_hash), who = s.name;

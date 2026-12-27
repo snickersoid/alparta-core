@@ -12,7 +12,11 @@
 // Rollback: tables payments, payment_refunds, yk_events can be kept.
 const fs = require('fs'), crypto = require('crypto');
 const Database = require('better-sqlite3');
-const YK = require('./yookassa');
+const YK = require('./pay_provider').get();   // gateway adapter, see pay_provider.js
+const WH = require('./pay_webhook');
+const PST = require('./pay_status');
+const GUARD = require('./pay_guard');
+const RCP = require('./pay_receipt');
 
 const SHOPS = process.env.WIDGET_SHOPS_FILE || './data/widget_shops.json';
 const KB_DB = process.env.DATA_CABINET_DB || './data/cabinet.db';
@@ -52,6 +56,8 @@ module.exports = function pay(deps) {
   const enabled = () => process.env.PAY_ENABLED === '1';
   const enabledFor = u => !!u && (enabled() || isAdmin(u));
   const logEv = (event, id, ip, ok, note) => { try { db.prepare('INSERT INTO yk_events (event, obj_id, ip, ok, note) VALUES (?,?,?,?,?)').run(event || null, id || null, ip || null, ok ? 1 : 0, note ? String(note).slice(0, 300) : null); } catch {} };
+  // One ledger row per gateway payment when PAY_CREDIT_GUARD=1 (retry safety, see pay_guard.js); otherwise a plain recordPayment call.
+  const recordOnce = (row, args) => GUARD.recordOnce({ db, partners: PARTNERS, row, args, by: 'yookassa', enabled: process.env.PAY_CREDIT_GUARD === '1' });
   const userOf = id => db.prepare('SELECT * FROM users WHERE id=?').get(id);
   const who = u => u ? (u.company || u.email) : 'клиент';
 
@@ -159,20 +165,20 @@ module.exports = function pay(deps) {
   async function activate(row) {
     const u = userOf(row.user_id); if (!u) throw new Error('нет пользователя ' + row.user_id);
     if (row.test) {   // test: only record the payment, no tariff
-      const rec = PARTNERS.recordPayment({ user_id: u.id, amount: row.amount, product: 'test', tariff: '', kind: 'service', days: 0, note: 'ЮKassa ' + row.yk_id + ' (тест)' }, 'yookassa');
+      const rec = recordOnce(row, { user_id: u.id, amount: row.amount, product: 'test', tariff: '', kind: 'service', days: 0, note: 'ЮKassa ' + row.yk_id + ' (тест)' });
       db.prepare('UPDATE payments SET client_payment_id=? WHERE id=?').run(rec && rec.id || null, row.id);
       await tgNotify(`💳 оплата ${rub(row.amount)}: ${who(u)}, тестовый платёж (${row.method_title || row.method || 'ЮKassa'})`);
       return;
     }
     if (row.product === 'payg') {   // PAYG: balance top-up (balance, consultant window, e-mail - in payg.js)
       const A = hooks.payg.creditFromPayment(row, u);
-      const rec = A.dup ? null : PARTNERS.recordPayment({ user_id: u.id, amount: row.amount, product: 'consultant', tariff: 'payg', kind: 'service', days: 0, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id + ' (пополнение баланса)' }, 'yookassa');
+      const rec = A.dup ? null : recordOnce(row, { user_id: u.id, amount: row.amount, product: 'consultant', tariff: 'payg', kind: 'service', days: 0, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id + ' (пополнение баланса)' });
       db.prepare('UPDATE payments SET client_payment_id=? WHERE id=?').run(rec && rec.id || null, row.id);
       return;
     }
     if (row.product === 'catalog') {   // ALPARTA Catalog: license in the catalog service, key for the client
       const A = await CL.activatePaid(row, u), tn = tname('catalog', row.plan);
-      const rec = PARTNERS.recordPayment({ user_id: u.id, amount: row.amount, product: 'catalog', tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id }, 'yookassa');
+      const rec = recordOnce(row, { user_id: u.id, amount: row.amount, product: 'catalog', tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(Date.now()), note: 'ЮKassa ' + row.yk_id });
       db.prepare('UPDATE payments SET period_start=?, period_end=?, client_payment_id=? WHERE id=?').run(new Date().toISOString(), new Date(A.end).toISOString(), rec && rec.id || null, row.id);
       try { await mail.notify(u, 'paymentOk', { amount: row.amount, what: `ALPARTA Каталог, тариф «${tn}»`, until: d10(new Date(A.end).toISOString()), method: row.method_title || '' }); } catch (e) { console.error('[yk mail]', e.message); }
       await tgNotify(`💳 оплата ${rub(row.amount)}: ${who(u)}, ALPARTA Каталог «${tn}», ${row.period === 'year' ? 'год' : 'месяц'} (${A.kind}); ключ ${A.row.license_key} отправлен${rec && rec.commission ? '; партнёру ' + rub(rec.commission) : ''}`);
@@ -185,7 +191,7 @@ module.exports = function pay(deps) {
     const note = `Оплачено онлайн (ЮKassa): ${rub(row.amount)}, тариф «${tn}» до ${d10(pe)}. Спасибо!`;
     const reqId = db.prepare("INSERT INTO requests (user_id, product, tariff, kind, comment, status, admin_note, widget_key, paid_at, updated_at) VALUES (?,?,?,'connect',?,'done',?,?,datetime('now'),datetime('now'))")
       .run(u.id, row.product, row.plan, `Онлайн-оплата №${row.id}: ${row.description}${row.discount_note ? ', скидка ' + row.discount_pct + '% ' + row.discount_note : ''}`, note, key || null).lastInsertRowid;
-    const rec = PARTNERS.recordPayment({ user_id: u.id, request_id: reqId, amount: row.amount, product: row.product, tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(startT), note: 'ЮKassa ' + row.yk_id }, 'yookassa');
+    const rec = recordOnce(row, { user_id: u.id, request_id: reqId, amount: row.amount, product: row.product, tariff: row.plan, kind: 'period', days: row.days, start_at: mskDay(startT), note: 'ЮKassa ' + row.yk_id });
     let extra = '';
     if (row.product === 'data' && LIM[row.plan]) {
       db.prepare('UPDATE users SET pos_limit=?, pos_used=0, limit_warned=0, data_until=? WHERE id=?').run(LIM[row.plan], pe, u.id);
@@ -263,7 +269,8 @@ module.exports = function pay(deps) {
 
   // ---------- cabinet ----------
   const ST = { new: ['Создаётся', 'gray'], pending: ['Ждём оплату', 'o'], waiting_for_capture: ['Подтверждается', 'o'], succeeded: ['Оплачен', 'g'], canceled: ['Не прошёл', 'r'], refunded: ['Возврат', 'r'], error: ['Ошибка', 'r'] };
-  const badge = s => `<span class="badge ${(ST[s] || ['', 'gray'])[1]}">${(ST[s] || [s])[0]}</span>`;
+  const UST = { created: ST.new, pending: ST.pending, paid: ST.succeeded, canceled: ST.canceled, refunded: ST.refunded, failed: ST.error };   // unified status -> label and color
+  const badge = (s, kind) => { const e = ST[s] || UST[PST.unify(s, kind)] || [s, 'gray']; return `<span class="badge ${e[1]}">${e[0]}</span>`; };
   const CSS = `<style>.pay-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}.pay-per{display:flex;gap:8px;flex-wrap:wrap}.pay-per label{display:flex;gap:8px;align-items:center;border:1px solid #d6e0ef;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;margin:0}
   .pay-per input{width:auto;margin:0}.pay-sum{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#f2f7ff;border:1px solid #cfe0fb;border-radius:12px;padding:12px 16px;margin-top:12px}
   .pay-sum b{font-size:22px;color:#0a1a3f}.pay-sum s{color:#8a94a6;margin-right:8px}.pay-m{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.pay-m span{font-size:12.5px;font-weight:700;border:1px solid #d6e0ef;border-radius:999px;padding:4px 10px;color:#24324d;background:#fff}
@@ -282,7 +289,7 @@ module.exports = function pay(deps) {
     const optHtml = PRODUCTS_PAY.map(p => `<optgroup label="${esc(PLANS[p].title)}">${opts.filter(o => o[0] === p).map(o => `<option value="${o[1]}"${o[1] === sel ? ' selected' : ''}>${esc(o[2])}</option>`).join('')}</optgroup>`).join('');
     const err = q.pay_err ? `<p class=err>${esc(String(q.pay_err).slice(0, 300))}</p>` : '';
     const rows = db.prepare("SELECT * FROM payments WHERE user_id=? AND status<>'new' ORDER BY id DESC LIMIT 50").all(u.id);
-    const hist = rows.length ? `<div class=card id=payhist><h3>Онлайн-оплаты</h3><div class=tw><table><tr><th>№</th><th>Дата</th><th>За что</th><th>Сумма</th><th>Способ</th><th>Статус</th><th>Действует до</th></tr>${rows.map(r => `<tr><td>${r.id}</td><td>${d10(r.created_at)}</td><td>${esc(r.description.replace(/^ALPARTA: /, ''))}${r.discount_pct ? `<br><span class=muted style=font-size:12.5px>скидка ${r.discount_pct}% ${esc(r.discount_note || '')}</span>` : ''}</td><td style=white-space:nowrap><b>${esc(rub(r.amount))}</b>${r.refunded ? `<br><span class=muted style=font-size:12.5px>возврат ${esc(rub(r.refunded))}</span>` : ''}</td><td>${esc(r.method_title || '—')}</td><td>${badge(r.status)}${r.status === 'pending' && r.confirmation_url ? ` <a href="${esc(r.confirmation_url)}">оплатить</a>` : ''}</td><td>${r.period_end && r.status === 'succeeded' ? d10(r.period_end) : '—'}</td></tr>`).join('')}</table></div></div>` : '';
+    const hist = rows.length ? `<div class=card id=payhist><h3>Онлайн-оплаты</h3><div class=tw><table><tr><th>№</th><th>Дата</th><th>За что</th><th>Сумма</th><th>Способ</th><th>Статус</th><th>Действует до</th></tr>${rows.map(r => `<tr><td>${r.id}</td><td>${d10(r.created_at)}</td><td>${esc(r.description.replace(/^ALPARTA: /, ''))}${r.discount_pct ? `<br><span class=muted style=font-size:12.5px>скидка ${r.discount_pct}% ${esc(r.discount_note || '')}</span>` : ''}</td><td style=white-space:nowrap><b>${esc(rub(r.amount))}</b>${r.refunded ? `<br><span class=muted style=font-size:12.5px>возврат ${esc(rub(r.refunded))}</span>` : ''}</td><td>${esc(r.method_title || '—')}</td><td>${badge(r.status)}${r.status === 'pending' && r.confirmation_url ? ` <a href="${esc(r.confirmation_url)}">оплатить</a>` : ''}${process.env.PAY_RECEIPT_LINK !== '0' && RCP.canView(r, u, false) ? ` <a href="/lk/pay/receipt?id=${esc(r.uid)}">чек</a>` : ''}</td><td>${r.period_end && r.status === 'succeeded' ? d10(r.period_end) : '—'}</td></tr>`).join('')}</table></div></div>` : '';
     return CSS + `<div class=card id=pay><h3>Оплатить онлайн${enabled() ? '' : '<span class=pay-test>тест: видно только админам</span>'}</h3>
       <p class=muted>Картой, через СБП, SberPay или T-Pay. Тариф включится сразу после оплаты, кассовый чек придёт на ${esc(fakeMail(u.email) ? 'телефон' : u.email)}. Юрлицам и ИП удобнее по счёту — форма ниже.</p>${err}
       <form method=post action=/lk/pay/create><div class=pay-grid><div><label>Сервис и тариф</label><select name=what id=pay-what required onchange=payUpd()><option value="">— выберите —</option>${optHtml}</select></div>
@@ -311,7 +318,7 @@ module.exports = function pay(deps) {
       const row = db.prepare('SELECT * FROM payments WHERE uid=?').get(String(req.query.id || ''));
       const u = req.user;
       if (!row || (row.user_id !== u.id && !isAdmin(req.realAdmin || u))) return res.redirect('/lk/billing');
-      if (row.yk_id && !['succeeded', 'canceled', 'refunded'].includes(row.status)) { try { await syncPayment(row.yk_id); } catch (e) { console.error('[yk return]', e.message); } }
+      if (row.yk_id && !PST.isFinal(row.status)) { try { await syncPayment(row.yk_id); } catch (e) { console.error('[yk return]', e.message); } }
       const r = db.prepare('SELECT * FROM payments WHERE id=?').get(row.id);
       if (r.status === 'succeeded' || r.status === 'refunded') return res.send(page(u, 'Оплата прошла', `<div style=font-size:52px>✅</div><h2>Оплата прошла</h2><p><b>${esc(rub(r.amount))}</b> — ${esc(r.description.replace(/^ALPARTA: /, ''))}${r.method_title ? ' · ' + esc(r.method_title) : ''}</p>
         ${r.test ? '<p class=muted>Тестовый платёж: тариф не меняется, деньги вернём.</p>' : r.product === 'payg' ? '<p>Баланс пополнен: консультант заработает в течение минуты, если был на паузе.</p>' : r.period_end ? `<p>Тариф включён и действует до <b>${d10(r.period_end)}</b>.</p>` : '<p class=muted>Включаем тариф, это займёт до минуты.</p>'}
@@ -324,11 +331,25 @@ module.exports = function pay(deps) {
     });
 
     // Gateway notifications. The body is not trusted: only event and object.id are taken, the object itself is re-fetched.
+    // Receipt page: built from the stored receipt, opened by the payer or an admin (PAY_RECEIPT_LINK=0 hides it).
+    app.get('/lk/pay/receipt', requireUser, (req, res) => {
+      const row = db.prepare('SELECT * FROM payments WHERE uid=?').get(String(req.query.id || ''));
+      const u = req.user;
+      if (process.env.PAY_RECEIPT_LINK === '0' || !RCP.canView(row, u, isAdmin(req.realAdmin || u))) return res.redirect('/lk/billing');
+      const v = RCP.view(row);
+      const lines = v.items.map(i => `<tr><td>${esc(i.name)}</td><td>${esc(rub(i.sum))}</td></tr>`).join('');
+      res.send(page(u, 'Кассовый чек', `<h2>Кассовый чек № ${v.number}</h2><p class=muted>${esc(d10(v.date))}${v.method ? ' · ' + esc(v.method) : ''}</p>
+        <div class=tw><table><tr><th>За что</th><th>Сумма</th></tr>${lines}</table></div>
+        <p><b>${esc(rub(v.total))}</b>${v.refunded ? `<br><span class=muted>возврат ${esc(rub(v.refunded))}</span>` : ''}</p>
+        <p class=muted>Кассовый чек придёт на почту от ЮKassa${v.customer ? ' (' + esc(v.customer) + ')' : ''}.</p><p><a class="btn grad" href=/lk/billing#payhist>В кабинет</a></p>`));
+    });
+
     const isLocal = req => /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '') && !req.headers['x-real-ip'];   // the reverse proxy always sets X-Real-IP
     app.post('/api/yookassa/webhook', express.json({ limit: '64kb', type: () => true }), async (req, res) => {
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || ''), b = req.body || {}, ev = String(b.event || '').slice(0, 40), id = String(b.object && b.object.id || '').slice(0, 64);
-      if (!isLocal(req) && process.env.YK_IP_CHECK !== '0' && !YK.ipAllowed(ip)) { logEv(ev, id, ip, 0, 'IP не из списка ЮKassa'); return res.status(403).json({ ok: false }); }
-      if (!/^[\w-]{8,64}$/.test(id) || !/^(payment|refund)\./.test(ev)) { logEv(ev, id, ip, 0, 'плохое уведомление'); return res.status(400).json({ ok: false }); }
+      const chk = WH.check({ body: b, ip, local: isLocal(req), ipCheck: process.env.YK_IP_CHECK !== '0', ipAllowed: YK.ipAllowed });
+      if (!chk.ok) { logEv(ev, id, ip, 0, chk.note); return res.status(chk.status).json({ ok: false }); }
+      if (WH.isReplay(db, ev, id)) { logEv(ev, id, ip, 1, 'replay skipped'); return res.json({ ok: true, replay: true }); }
       try {
         const r = ev.startsWith('refund.') ? await syncRefund(id) : await syncPayment(id);
         logEv(ev, id, ip, 1, r.unknown ? 'не наш платёж' : r.status || ''); res.json({ ok: true });
