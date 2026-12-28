@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci
+      - name: Run billing tests
+        run: npm test
+      - name: Run PWA and staff sync tests
+        run: |
+          node sto/core/test-pwa-head.js
+          node sto/crm/test/staff-sync.js
